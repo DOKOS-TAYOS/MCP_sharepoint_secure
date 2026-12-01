@@ -987,7 +987,12 @@ test("authorized statistics plugin uses read boundary and emits minimal audit", 
   });
   const client = await connect();
   const tools = (await client.listTools()).tools;
-  assert.ok(tools.some((tool) => tool.name === "text_statistics" && tool.annotations.readOnlyHint));
+  assert.ok(
+    tools.some(
+      (tool) =>
+        tool.name === "text_statistics" && tool.annotations.readOnlyHint,
+    ),
+  );
   const result = await client.callTool({
     name: "text_statistics",
     arguments: { ...allowed, parameters: {} },
@@ -1004,13 +1009,20 @@ test("authorized statistics plugin uses read boundary and emits minimal audit", 
     }),
     denied,
   );
-  assert.equal(calls.filter(({ url }) => url.pathname.endsWith("/content")).length, 1);
+  assert.equal(
+    calls.filter(({ url }) => url.pathname.endsWith("/content")).length,
+    1,
+  );
   assert.deepEqual(audits.slice(-2), [
     { tool: "text_statistics", outcome: "success" },
     { tool: "text_statistics", outcome: "rejected" },
   ]);
   const second = await connect("second");
-  assert.ok(!(await second.listTools()).tools.some((tool) => tool.name === "text_statistics"));
+  assert.ok(
+    !(await second.listTools()).tools.some(
+      (tool) => tool.name === "text_statistics",
+    ),
+  );
 });
 
 test("plugin grant cannot bypass read or global restrictions", async (context) => {
@@ -1074,15 +1086,28 @@ test("CSV plugin validates and previews without performing writes", async (conte
     original_bytes: Buffer.byteLength(source),
     resulting_bytes: Buffer.byteLength(source + '"café","new"\r\n'),
   });
-  const count = calls.filter(({ url }) => url.pathname.endsWith("/content")).length;
+  const count = calls.filter(({ url }) =>
+    url.pathname.endsWith("/content"),
+  ).length;
   assert.deepEqual(
     await client.callTool({
       name: "preview_append_csv",
-      arguments: { ...csv, parameters: { rows: [["a", "b"], ["c", "d"]] } },
+      arguments: {
+        ...csv,
+        parameters: {
+          rows: [
+            ["a", "b"],
+            ["c", "d"],
+          ],
+        },
+      },
     }),
     denied,
   );
-  assert.equal(calls.filter(({ url }) => url.pathname.endsWith("/content")).length, count);
+  assert.equal(
+    calls.filter(({ url }) => url.pathname.endsWith("/content")).length,
+    count,
+  );
   assert.deepEqual(
     await client.callTool({
       name: "preview_append_csv",

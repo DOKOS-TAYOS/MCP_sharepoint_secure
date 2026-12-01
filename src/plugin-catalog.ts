@@ -16,7 +16,8 @@ export function isPluginName(value: unknown): value is PluginName {
 
 export const PLUGIN_DESCRIPTIONS: Readonly<Record<PluginName, string>> =
   Object.freeze({
-    text_statistics: "Count bytes, Unicode code points and lines in a TXT or CSV file.",
+    text_statistics:
+      "Count bytes, Unicode code points and lines in a TXT or CSV file.",
     validate_csv: "Check CSV syntax, configured columns and formula safety.",
     preview_append_csv:
       "Validate a proposed CSV append and report its size without writing.",

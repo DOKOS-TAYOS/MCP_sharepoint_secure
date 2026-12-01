@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { appendCsv, inspectCsv } from "./csv-append.js";
-import {
-  PLUGIN_DESCRIPTIONS,
-  type PluginName,
-} from "./plugin-catalog.js";
+import { PLUGIN_DESCRIPTIONS, type PluginName } from "./plugin-catalog.js";
 import type { Constraints } from "./policy.js";
 
 interface PluginInput {

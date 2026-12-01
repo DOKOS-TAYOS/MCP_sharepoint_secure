@@ -34,11 +34,11 @@ Use the complete [example policy](../config/policy.plugins.example.yaml). The pr
 
 ## Available operations
 
-| Operation | Inputs in parameters | Result |
-| --------- | ------------------- | ------ |
-| text_statistics | Empty object | Original UTF-8 byte length, decoded Unicode code point count (BOM excluded), logical line count. CRLF counts as one delimiter; trailing delimiter does not add an empty line. |
-| validate_csv | Empty object | valid: true and data_rows; requires the exact configured ordered header, well-formed UTF-8 and CSV, and formula-safe cells. Malformed files are rejected. |
-| preview_append_csv | rows: array of ordered string arrays | written: false, rows_to_append, original_bytes, resulting_bytes; validates the original CSV and proposed rows and discards the candidate bytes. |
+| Operation          | Inputs in parameters                 | Result                                                                                                                                                                        |
+| ------------------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| text_statistics    | Empty object                         | Original UTF-8 byte length, decoded Unicode code point count (BOM excluded), logical line count. CRLF counts as one delimiter; trailing delimiter does not add an empty line. |
+| validate_csv       | Empty object                         | valid: true and data_rows; requires the exact configured ordered header, well-formed UTF-8 and CSV, and formula-safe cells. Malformed files are rejected.                     |
+| preview_append_csv | rows: array of ordered string arrays | written: false, rows_to_append, original_bytes, resulting_bytes; validates the original CSV and proposed rows and discards the candidate bytes.                               |
 
 All tools take drive_id, item_id and a parameters object. For example:
 

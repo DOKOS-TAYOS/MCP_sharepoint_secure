@@ -22,14 +22,14 @@ Optional `plugins` enables explicitly named installed operations. See [custom op
 
 ## Rule fields
 
-| Field                           | Meaning                                                                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resource`                      | Existing resource alias.                                                                                                                      |
-| `operations`                    | Nonempty list of core operations or installed plugin names. No grant implies another.                                          |
-| `extensions`                    | Optional lowercase suffix allowlist for file metadata/list/search; mandatory for content operations. Folder names are not extension-filtered. |
-| `constraints.max_file_bytes`    | Mandatory for content operations, including plugins. Range is 1 byte to 10 MiB; runtime reads and plugin processing are also capped at 256 KiB.     |
-| `constraints.max_rows_per_call` | Mandatory for `append_csv` and `preview_append_csv`; 1 to 1000.                                                                                                        |
-| `constraints.columns`           | Mandatory for CSV append, preview and validation; nonempty unique ordered column names.                                                                             |
+| Field                           | Meaning                                                                                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource`                      | Existing resource alias.                                                                                                                        |
+| `operations`                    | Nonempty list of core operations or installed plugin names. No grant implies another.                                                           |
+| `extensions`                    | Optional lowercase suffix allowlist for file metadata/list/search; mandatory for content operations. Folder names are not extension-filtered.   |
+| `constraints.max_file_bytes`    | Mandatory for content operations, including plugins. Range is 1 byte to 10 MiB; runtime reads and plugin processing are also capped at 256 KiB. |
+| `constraints.max_rows_per_call` | Mandatory for `append_csv` and `preview_append_csv`; 1 to 1000.                                                                                 |
+| `constraints.columns`           | Mandatory for CSV append, preview and validation; nonempty unique ordered column names.                                                         |
 
 An append rule must target an exact file and have `extensions: ["csv"]`. The policy core checks the row count supplied by trusted server code and returns the rule's column and size constraints. The separate offline module validates CSV bytes and rows. SharePoint writes are disabled. The last filename suffix is checked case-insensitively, and content validation is a separate step.
 

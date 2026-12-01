@@ -157,5 +157,8 @@ test("CSV inspection uses the same strict validation and counts data records", (
   const result = inspectCsv(source, limits.columns, source.length);
   assert.equal(result.data_rows, 1);
   assert.equal(inspectCsv(bytes("name,note"), limits.columns, 9).data_rows, 0);
-  assert.throws(() => inspectCsv(bytes("name,note\nx,=1"), limits.columns, 256), CsvAppendError);
+  assert.throws(
+    () => inspectCsv(bytes("name,note\nx,=1"), limits.columns, 256),
+    CsvAppendError,
+  );
 });

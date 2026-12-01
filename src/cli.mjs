@@ -91,13 +91,19 @@ function main(args) {
     const warnings = [];
     if (!Object.keys(policy.resources).length)
       warnings.push("No configured resources.");
-    if (!Object.keys(policy.assignments.users).length &&
-        !Object.keys(policy.assignments.groups).length)
+    if (
+      !Object.keys(policy.assignments.users).length &&
+      !Object.keys(policy.assignments.groups).length
+    )
       warnings.push("No assigned identities.");
     if (!google && policy.restrictions?.sharing)
-      warnings.push("Microsoft sharing facts are not verified; sharing filters deny all.");
+      warnings.push(
+        "Microsoft sharing facts are not verified; sharing filters deny all.",
+      );
     if (google)
-      warnings.push("Google is a local single-account pilot; remote OAuth is not implemented.");
+      warnings.push(
+        "Google is a local single-account pilot; remote OAuth is not implemented.",
+      );
     simulation({
       provider: google ? "google_drive" : "microsoft",
       configuration_valid: true,

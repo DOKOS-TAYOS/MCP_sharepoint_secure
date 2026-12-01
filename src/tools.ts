@@ -197,7 +197,12 @@ export function createDocumentTools(
   // Registration is an administrator opt-in; authorization is per invocation.
   const roles = assignedRoles(policy, identity) ?? [];
   for (const name of policy.plugins ?? []) {
-    if (!roles.some((role) => policy.roles[role]?.some((rule) => rule.operations.includes(name)))) continue;
+    if (
+      !roles.some((role) =>
+        policy.roles[role]?.some((rule) => rule.operations.includes(name)),
+      )
+    )
+      continue;
     const plugin = pluginDescriptor(name);
     server.registerTool(
       name,
