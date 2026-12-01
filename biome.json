@@ -1,0 +1,19 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/node_modules",
+      "!package-lock.json",
+      "!config/identity.example.json",
+      "!config/policy.example.json",
+      "!config/request.example.json",
+      "!src/policy.ts",
+      "!src/config.ts",
+      "!tests/policy.test.mjs",
+      "!tests/cli.test.mjs"
+    ]
+  },
+  "formatter": { "indentStyle": "space" },
+  "javascript": { "formatter": { "trailingCommas": "all" } }
+}

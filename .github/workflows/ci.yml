@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 22.16.0
+          - os: windows-latest
+            node: 24.17.0
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run guard -- validate config/policy.example.yaml
+      - run: npm audit --audit-level=moderate
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: docker build --tag sharepoint-mcp:ci .
+      - name: Smoke-test the non-root, read-only container
+        shell: bash
+        run: |
+          docker run --detach --name sharepoint-mcp-ci --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --publish 127.0.0.1:3000:3000 \
+            --mount "type=bind,source=$PWD/config/policy.example.yaml,target=/run/policy.yaml,readonly" \
+            -e POLICY_FILE=/run/policy.yaml -e PUBLIC_MCP_URL=https://mcp.example.test/mcp \
+            -e ENTRA_CLIENT_ID=22222222-2222-2222-2222-222222222222 \
+            -e ENTRA_ALLOWED_CLIENT_IDS=33333333-3333-3333-3333-333333333333 \
+            -e ENTRA_CLIENT_SECRET=fictional-ci-secret -e SHAREPOINT_DOWNLOAD_HOSTS=fixture.sharepoint.com \
+            sharepoint-mcp:ci
+          trap 'docker logs sharepoint-mcp-ci; docker rm -f sharepoint-mcp-ci' EXIT
+          test "$(docker exec sharepoint-mcp-ci id -u)" -ne 0
+          curl --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 --fail --silent --show-error \
+            -H 'Host: mcp.example.test' http://127.0.0.1:3000/.well-known/oauth-protected-resource/mcp
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST \
+            -H 'Host: mcp.example.test' http://127.0.0.1:3000/mcp)" = 401

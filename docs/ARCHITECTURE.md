@@ -1,33 +1,31 @@
-# Architecture and implementation roadmap
+# Architecture
 
-## Current modules
+The service is a single process. An administrator supplies a policy file and deployment settings at startup. The policy remains immutable until restart.
 
-- `src/policy.ts`: typed domain model, trusted-fact checks, one authorization function, role resolution and deterministic complete-rule selection.
-- `src/config.ts`: validation and immutable policy construction from parsed data.
-- `src/cli.mjs`: administrator-only local initialization, validation and simulation commands.
-- `config/`: fictional policy, identity and request examples.
-- `tests/`: Node test runner tests covering validation, authorization and CLI behavior.
+| Module                                             | Responsibility                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/yaml.ts`, `src/config.ts`, `src/policy.ts`    | Read bounded YAML or JSON, validate the canonical schema and make authorization decisions.                             |
+| `src/auth.ts`                                      | Verify a tenant-specific Entra access token with JOSE and exchange it through MSAL for delegated Graph access.         |
+| `src/server.ts`, `src/main.ts`                     | Set up the official MCP SDK's stateless Streamable HTTP server, validate requests and emit audit events.               |
+| `src/graph.ts`, `src/http-body.ts`                 | Read bounded Microsoft Graph v1.0 responses, verify drive and item IDs, resolve current ancestry and handle downloads. |
+| `src/service.ts`                                   | Apply the same policy engine to direct access, queried folders and every discovery result.                             |
+| `src/cli.mjs`, `config/`                           | Validate policy and review simulated access locally using fictional examples.                                          |
+| `tests/`, `.github/workflows/ci.yml`, `Dockerfile` | Verify the service without credentials on Windows and Linux and build the Linux container.                             |
 
-The authorization core is deliberately independent of MCP, Graph, network and parsing libraries. Its output is a necessary local decision, never sufficient for remote access. The current implementation has no third-party runtime dependency. The number of role/rule checks is linear in assigned roles and their rule counts; ancestor membership is linear in depth. The actual service must bound ancestry and configuration size. The core assumes an authenticated, verified identity and a current target resolved in the same tenant by the future adapter.
+## Request flow
 
-## Next implementation stages and acceptance gates
+1. The endpoint checks the request host and any Origin header, verifies the Entra bearer and accepts a bounded JSON-RPC message. Discovery advertises the public MCP URL and tenant issuer. The SDK handles MCP initialization, tool discovery and calls.
+2. A tool call exchanges the incoming assertion for a separate delegated Graph token with `Sites.Selected`. A local rule for the operation and drive must exist before an item is requested from Graph.
+3. The Graph adapter reads the item by stable ID and walks its current parents to the drive root. It rejects foreign drives, external references, unsupported facets and cycles. The policy engine checks the verified facts against a single complete rule.
+4. Listing reads immediate children. Search walks authorized folders breadth first and matches a case-insensitive substring in filenames. Candidate IDs from each page are resolved independently. The server verifies that each result still belongs to the expected folder and that its policy checks still pass before returning metadata.
+5. Reading checks the configured extension and byte cap, retrieves the content, then re-resolves the complete ancestry and compares the item version and metadata. It returns UTF-8 text only after both checks agree.
 
-1. **Restore package installation and validate upstreams.** Generate a lockfile, verify supported Node/TypeScript versions, review licenses and dependencies, set up reproducible `npm ci`, lint/format and CI. Select maintained YAML and validation tooling; reject duplicate YAML/JSON keys and unsafe tags, bound configuration input, and keep one authoritative schema. Preserve current policy semantics and tests. Review the official MCP TypeScript SDK and Softeria Graph integration at identified versions; reuse only separable components after license review. No upstream code has been imported yet.
-2. **Technical spike with a development tenant.** Verify OAuth discovery and remote client authentication, Entra delegated On-Behalf-Of, selected Graph permissions and exact resource assignments. Confirm user identity is maintained and Graph IDs, external items, ancestry, content redirects and version/conditional-write semantics. Record reproducible evidence, not assumptions. Do not expand to broad application scopes to get a passing demo. If real credentials are absent, implement tested mocks and mark live verification pending.
-3. **Read-only MCP vertical slice.** Use the official SDK, supported remote HTTP transport, a verified request identity, and a narrow Graph adapter. Add `list_files`, `get_metadata`, `read_file`, then `search_files`; use TXT/CSV first. One shared authorization boundary must apply to direct access, listing, search and pagination. Resolve stable IDs server-side and revalidate current scope and native permissions. Never expose a raw Graph proxy. Add bounded response processing and sanitized error mapping. Test with two users, two libraries and external/moved items. Validate the specific search/fetch contracts of target clients. Do not enable a tool whose security is unverified.
-4. **Append CSV.** Only after real conditional-write guarantees are established. Use a maintained parser, validate schema and new rows, preserve previous bytes, enforce caps on the final content, avoid formula injection and test external concurrent edits. No general overwrite or delete tool. Keep disabled if atomic conditional commit cannot be demonstrated.
-5. **Administration and deployment.** Add a live `doctor`, structured audit events with minimal identifiers and no document content, configuration read-only mounting and restart-based updates, a non-root Docker image, documentation for Entra/SharePoint and compatible MCP clients, and explicit revocation guidance. Include exact setup, verification and rollback commands.
-6. **Hardening and publication.** Adversarial integration tests, review of all data paths, dependency and secret scans, CI, third-party notices, reproducible image, public security policy and documented capability matrix. Keep version `0.0.0` until a usable, verified pilot exists. Repository visibility is a separate owner decision.
+The cost of resolving one item is linear in its ancestor depth, up to 24 ancestors. Discovery examines at most 64 candidate rows and four Graph pages per visited folder. Each tool uses at most 240 Graph or download requests, shares a 20-second request deadline, and returns at most 20 discovery results. Results are bounded samples. Pagination stays inside the server and the response contains no cursors, counts, previews or URLs from Graph.
 
-Validation references from the agreed plan (check current versions during the spike):
+## Integration and remaining work
 
-- https://github.com/modelcontextprotocol/typescript-sdk
-- https://github.com/Softeria/ms-365-mcp-server
-- https://github.com/paclabsnet/PortcullisMCP
-- https://learn.microsoft.com/en-us/graph/permissions-selected-overview
-- https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow
-- https://modelcontextprotocol.io/specification/latest/basic/authorization
+The pinned official MCP SDK provides transport and tool registration. Microsoft MSAL provides the Entra OBO protocol and Microsoft Graph types describe the metadata wire contract. The Graph request layer uses native Fetch to enforce fixed read-only routes, stream limits and manual redirect handling. The Softeria server was reviewed at version 0.196.0. Its broader generated Graph tool surface was unnecessary for this service's four routes. [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) · [Microsoft Graph types](https://github.com/microsoftgraph/msgraph-typescript-typings) · [Softeria MS 365 MCP server](https://github.com/Softeria/ms-365-mcp-server)
 
-## Customization checklist
+The [administrator checklist](CONFIGURATION.md#verify-in-a-real-tenant) is the next gate. It covers discovery and client authentication, delegated permissions, ID and parent shapes, downloads, moves and revocation. The mocks do not establish atomicity for reads during concurrent changes. [Microsoft Graph content download](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0)
 
-When adding an operation, update `OPERATIONS` and relevant matching constraints in `src/policy.ts`, validation in `src/config.ts`, and examples/tests together. Define a narrow input/output contract, keep identity and resolution in the trusted adapter, route through the authorization decision, and test positive and negative outcomes. When adding a document format, use a maintained parser and content validation independent of extension matching; bound resource use and returned data. Avoid generic plugin frameworks, independent policy services, databases and UI until a concrete requirement justifies them.
+Before adding another operation, extend the narrow tool contract and route it through the existing policy decision. Add denial tests for every new capability. Any CSV append implementation must first meet the [write gate](SECURITY.md#write-gate).

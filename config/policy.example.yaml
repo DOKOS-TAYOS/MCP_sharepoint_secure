@@ -1,0 +1,24 @@
+version: 1
+default: deny
+tenant_id: "11111111-1111-1111-1111-111111111111"
+resources:
+  shared_documents:
+    drive_id: "b!fictional-library-id"
+    item_id: fictional-folder-id
+    kind: folder
+    recursive: true
+roles:
+  reader:
+    allow:
+      - resource: shared_documents
+        operations: [list, search, get_metadata]
+        extensions: [txt, csv]
+      - resource: shared_documents
+        operations: [read]
+        extensions: [txt, csv]
+        constraints:
+          max_file_bytes: 32768
+assignments:
+  users:
+    "22222222-2222-2222-2222-222222222222": [reader]
+  groups: {}

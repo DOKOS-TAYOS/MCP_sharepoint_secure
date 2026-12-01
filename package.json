@@ -2,7 +2,7 @@
   "name": "mcp-sharepoint-secure",
   "version": "0.0.0",
   "private": true,
-  "description": "Offline authorization core for a policy-driven SharePoint MCP server",
+  "description": "Policy-driven read-only SharePoint MCP server",
   "type": "module",
   "engines": {
     "node": ">=22.16.0"
@@ -11,14 +11,27 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test",
-    "guard": "node src/cli.mjs"
+    "guard": "node src/cli.mjs",
+    "start": "node dist/main.js",
+    "lint": "biome lint .",
+    "format:check": "biome format ."
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@microsoft/microsoft-graph-types": "2.43.1",
+    "@types/node": "22.20.7",
     "typescript": "5.8.3"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure.git"
+  },
+  "dependencies": {
+    "@azure/msal-node": "7.2.3",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "jose": "6.2.18",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   }
 }
