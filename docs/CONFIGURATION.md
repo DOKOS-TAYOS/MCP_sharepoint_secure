@@ -23,11 +23,11 @@ A resource is identified by the `(drive_id, item_id)` pair, not by a client-prov
 | `resource`                      | Existing resource alias.                                                                                                                      |
 | `operations`                    | Nonempty list: `list`, `search`, `get_metadata`, `read`, `append_csv`. No operation implies another.                                          |
 | `extensions`                    | Optional lowercase suffix allowlist for file metadata/list/search; mandatory for content operations. Folder names are not extension-filtered. |
-| `constraints.max_file_bytes`    | Mandatory for `read` and `append_csv`; 1 to 10 MiB. Applies to current file size, not yet the final append size.                              |
+| `constraints.max_file_bytes`    | Mandatory for `read` and `append_csv`. Range is 1 byte to 10 MiB. The offline append module also applies this cap to the final byte size.     |
 | `constraints.max_rows_per_call` | Mandatory for `append_csv`; 1 to 1000.                                                                                                        |
 | `constraints.columns`           | Mandatory for `append_csv`; nonempty unique ordered column names.                                                                             |
 
-An append rule must target an exact file and have `extensions: ["csv"]`. The policy core checks the actual row count and returns the rule's column/size constraints for a future CSV implementation. It does not validate the CSV bytes or authorize any actual write. File names are checked against the last suffix case-insensitively; this does not prove file format.
+An append rule must target an exact file and have `extensions: ["csv"]`. The policy core checks the row count supplied by trusted server code and returns the rule's column and size constraints. The separate offline module validates CSV bytes and rows. SharePoint writes are disabled. The last filename suffix is checked case-insensitively, and content validation is a separate step.
 
 Roles are additive. Each operation must satisfy one complete rule; constraints are never combined across rules. Matching roles are evaluated in sorted alias order and rules in configuration order. The first matching rule supplies downstream constraints; if later content validation fails, the operation must fail rather than relax constraints automatically. Omitting an identity assignment grants nothing. Unresolved group membership (`null`) contributes no group grants but preserves valid direct user assignments. Invalid group facts invalidate the identity.
 
@@ -39,7 +39,27 @@ Roles are additive. Each operation must satisfy one complete rule; constraints a
 4. Test intended grants and denials with `guard explain`; the sample request contains hypothetical trusted facts.
 5. Run `guard permissions` with a hypothetical identity to review configured grants. Neither command proves actual access to SharePoint.
 
-Tool calls use `drive_id` and `item_id`. `search_files` also accepts a nonempty `query` of up to 100 characters. `list_files` and `search_files` return the IDs, kind and name of up to 20 authorized items from a limited scan. An empty result can mean there were no authorized matches in the scanned part of the tree. `get_metadata` also returns size when available. `read_file` returns UTF-8 text, up to 256 KiB or the rule limit, whichever is smaller.
+## Use the read tools
+
+| Tool                  | Arguments                                         | Result                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_resource_roots` | `{}`                                              | Configured roots with a verified name, kind, alias, IDs and allowed operations on the root itself. A folder can have separate read grants on descendant files.              |
+| `list_files`          | `{ "drive_id": "b!fixture", "item_id": "scope" }` | Authorized immediate children with names, kinds and IDs.                                                                                                                    |
+| `search_files`        | The same IDs plus `"query": "report"`             | Authorized matching filenames in the folder tree.                                                                                                                           |
+| `get_metadata`        | Drive and item IDs                                | Item name, kind, IDs and size when available.                                                                                                                               |
+| `read_file`           | Drive and item IDs                                | UTF-8 TXT or CSV text up to 256 KiB or the policy limit, whichever is smaller.                                                                                              |
+| `search`              | `{ "query": "report" }`                           | `{ "results": [{ "id": "b!fixture.file", "title": "Report.txt", "url": "" }] }` across configured search roots. Results must qualify for both search and read at scan time. |
+| `fetch`               | `{ "id": "b!fixture.file" }`                      | `id`, `title`, `url` and the full `text`, subject to a fresh read authorization check.                                                                                      |
+
+Queries are trimmed, limited to 100 characters and matched as case-insensitive filename substrings. The ChatGPT tools declare output schemas and send identical JSON in `structuredContent` and the text content block. Treat a document ID as an identifier, with no authority to read a document. The `url` is a validated direct SharePoint web URL when available. An empty URL leaves the result uncited. [OpenAI search and fetch contract](https://developers.openai.com/api/docs/mcp#create-an-mcp-server)
+
+Root discovery and scoped listing or search include `complete` and `limits` in the result. The ChatGPT `search` puts those fields under `_meta["sharepointSecure/scan"]` to preserve the standard `{ "results": [...] }` payload. Some clients may hide tool metadata. Treat results from those clients as bounded samples, including empty results.
+
+A scan returns up to 20 verified results, visits up to 64 candidates, and reads up to four pages per folder. One call can spend up to 240 Graph and download requests within a 20-second HTTP deadline. The server may stop early to save enough requests for rechecks. `result_limit`, `candidate_limit`, `page_limit` and `graph_budget` identify those stops. `source_changed` means a previously checked source could no longer be verified. `complete: true` means the observed eligible scan finished within these bounds. Native permissions, policy and concurrent changes still affect which items are visible. A narrower root or query can help when verification capacity or the result cap is the limiting factor. Graph errors and HTTP deadlines can fail the call. Pagination and retries are left to the server's bounded traversal policy, and no continuation tokens are exposed.
+
+## Audit logging
+
+Set `AUDIT_MODE=all` for all handled tool outcomes (the default), `AUDIT_MODE=problems` for partial and rejected tool calls, or `AUDIT_MODE=off` to disable these events. Set it in the server environment and restart. Each event is one JSON line on standard output with the UTC timestamp, tool name and outcome. `rejected` combines access denials and other tool failures. HTTP authentication failures and SDK input validation failures occur before this tool audit. Collect logs with restricted access and configure rotation and retention at the host or container logging layer.
 
 ## Deploy a pilot
 
@@ -75,6 +95,7 @@ ENTRA_CLIENT_ID=22222222-2222-2222-2222-222222222222
 ENTRA_ALLOWED_CLIENT_IDS=33333333-3333-3333-3333-333333333333
 ENTRA_CLIENT_SECRET_FILE=/run/sharepoint-client-secret
 SHAREPOINT_DOWNLOAD_HOSTS=tenant.sharepoint.com
+AUDIT_MODE=all
 ```
 
 Use comma-separated lowercase client IDs and exact commercial SharePoint hostnames for multiple entries. Supply one of `ENTRA_CLIENT_SECRET_FILE` or `ENTRA_CLIENT_SECRET`. The latter reads the secret from the environment. `PORT` defaults to 3000. `BIND_HOST` defaults to loopback when running `npm start` directly and all interfaces inside the Docker image.
@@ -110,9 +131,9 @@ Use `curl.exe` on Windows if `curl` resolves to a PowerShell alias. Expect HTTP 
 
 Live verification is pending. Use two users and two libraries with synthetic files before enabling real data.
 
-1. Connect the intended MCP client with its approved app ID and the MCP scope. Verify discovery, the four tool names and independent grants. Client-specific search and fetch conventions and automatic registration are outside this pilot. Use the documented tool arguments with a client that supports manually configured Entra OAuth or a pre-acquired bearer.
-2. Give the first user local and native grants. Verify listing across multiple Graph pages, scoped filename search, metadata and reading TXT/CSV. Verify Graph IDs, parent and root facets, version tags, selected-scope confirmation and actual download hosts against the service assumptions.
-3. Give the second user the same local grants without native access. Verify all four tools deny or omit their inaccessible items. Verify no results or direct access for an ungranted library even when the user has native access there. Test external references and move a synthetic file out of scope before access and during download.
+1. Connect the intended MCP client with its approved app ID and the MCP scope. Verify OAuth, the seven read-only tools, and independent grants. In ChatGPT, check that `search` and `fetch` are accepted, concise keyword queries produce results, usable URLs become citations and capped scans are handled safely when metadata is hidden. OAuth registration and onboarding for the intended client remain part of the pilot.
+2. Give the first user local and native grants. Verify root discovery, listing across multiple Graph pages, scoped filename search, metadata and reading TXT/CSV. Verify Graph IDs, parent and root facets, version tags, selected-scope confirmation, citation URLs and actual download hosts against the service assumptions.
+3. Give the second user the same local grants without native access. Verify the tools deny direct access or omit inaccessible items. Verify that native access to an ungranted library is insufficient. Test external references and move a synthetic file out of scope before access, while Graph prepares the redirect and during download.
 4. Remove a local assignment and restart. Test again after removing the site's Selected permission and after revoking the user's native access. Record observed Entra and Graph propagation times. Save pass/fail evidence with fictional IDs and without tokens, signed URLs or document bodies.
 
 For rollback, remove the endpoint from the proxy and run `docker stop sharepoint-mcp`. Remove the Selected site grant by its saved ID, revoke app consent or disable the app as appropriate, and rotate any exposed secret. To deploy a policy change, validate it first, replace the mounted file, then recreate the container so it mounts the intended file. For a service rollback, recreate from your previous known image tag and policy.

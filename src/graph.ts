@@ -11,6 +11,7 @@ const itemSchema = z.object({
   name: z.string().max(255),
   size: z.number().int().nonnegative().nullable().optional(),
   eTag: z.string().min(1).max(512).nullable().optional(),
+  webUrl: z.unknown().optional(),
   file: facet,
   folder: facet,
   root: facet,
@@ -35,12 +36,19 @@ export interface ItemRef {
 export interface Snapshot {
   readonly target: Target;
   readonly version: string | null;
+  readonly url: string;
   readonly stamp: string;
 }
 
 export class GraphError extends Error {
   constructor(readonly unavailable = false) {
     super("Graph request rejected.");
+  }
+}
+
+export class GraphLimitError extends Error {
+  constructor(readonly limit: "graph_budget" | "page_limit") {
+    super("Graph scan limit reached.");
   }
 }
 
@@ -57,9 +65,26 @@ function itemUrl(
 }
 
 const fields =
-  "id,name,size,eTag,file,folder,root,package,remoteItem,deleted,parentReference";
+  "id,name,size,eTag,webUrl,file,folder,root,package,remoteItem,deleted,parentReference";
 const MAX_ANCESTORS = 24;
+export const MAX_RESOLVE_REQUESTS = MAX_ANCESTORS + 2;
 const MAX_GRAPH_REQUESTS = 240;
+export const MAX_FOLDER_PAGES = 4;
+
+type GraphItem = z.infer<typeof itemSchema>;
+
+function stamp(item: GraphItem): readonly unknown[] {
+  return [
+    item.id,
+    item.name,
+    item.eTag,
+    item.size,
+    Boolean(item.folder),
+    Boolean(item.root),
+    item.parentReference?.driveId,
+    item.parentReference?.id,
+  ];
+}
 
 export class GraphReader {
   private remaining = MAX_GRAPH_REQUESTS;
@@ -71,12 +96,19 @@ export class GraphReader {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
+  get requestsLeft(): number {
+    return this.remaining;
+  }
+
   private async get(url: URL, authorized: boolean): Promise<Response> {
-    if (--this.remaining < 0) throw new GraphError();
     if (authorized && url.origin !== GRAPH_ORIGIN) throw new GraphError();
+    this.signal.throwIfAborted();
+    if (this.remaining === 0) throw new GraphLimitError("graph_budget");
+    this.remaining--;
     return this.fetcher(url, {
       method: "GET",
       redirect: "manual",
+      cache: "no-store",
       signal: this.signal,
       headers: authorized ? { Authorization: `Bearer ${this.token}` } : {},
     });
@@ -95,7 +127,32 @@ export class GraphReader {
     );
   }
 
-  private async item(ref: ItemRef): Promise<z.infer<typeof itemSchema>> {
+  private citation(item: GraphItem): string {
+    if (typeof item.webUrl !== "string" || item.webUrl.length > 4096) return "";
+    const url = URL.parse(item.webUrl);
+    if (
+      url?.protocol !== "https:" ||
+      !this.downloadHosts.has(url.hostname) ||
+      url.port ||
+      url.username ||
+      url.password ||
+      /[?#]/.test(url.href)
+    )
+      return "";
+    try {
+      const path = url.pathname.split("/").slice(1).map(decodeURIComponent);
+      if (
+        path.at(-1) !== item.name ||
+        path.some((part) => !part || /[/\\:]/.test(part) || /^_/.test(part))
+      )
+        return "";
+      return url.href;
+    } catch {
+      return "";
+    }
+  }
+
+  private async item(ref: ItemRef): Promise<GraphItem> {
     const url = itemUrl(ref);
     url.searchParams.set("$select", fields);
     const item = itemSchema.parse(await this.json(url)) satisfies {
@@ -120,7 +177,10 @@ export class GraphReader {
     return item;
   }
 
-  async resolve(ref: ItemRef): Promise<Snapshot> {
+  async resolve(
+    ref: ItemRef,
+    maxAncestors: number = MAX_ANCESTORS,
+  ): Promise<Snapshot> {
     const item = await this.item(ref);
     const ancestors: string[] = [];
     const chain = [item];
@@ -131,7 +191,7 @@ export class GraphReader {
         !parent ||
         parent === ref.item_id ||
         ancestors.includes(parent) ||
-        ancestors.length >= MAX_ANCESTORS
+        ancestors.length >= maxAncestors
       ) {
         throw new GraphError(true);
       }
@@ -139,6 +199,16 @@ export class GraphReader {
       if (!node.folder) throw new GraphError(true);
       ancestors.push(parent);
       chain.push(node);
+    }
+    const url = this.citation(item);
+    if (ancestors.length > 0) {
+      // The leaf can change while its parents are being read.
+      const latest = await this.item(ref);
+      if (
+        JSON.stringify(stamp(latest)) !== JSON.stringify(stamp(item)) ||
+        this.citation(latest) !== url
+      )
+        throw new GraphError(true);
     }
     return {
       target: {
@@ -151,15 +221,8 @@ export class GraphReader {
         ...(item.size != null ? { size_bytes: item.size } : {}),
       },
       version: item.eTag ?? null,
-      stamp: JSON.stringify(
-        chain.map((entry) => [
-          entry.id,
-          entry.name,
-          entry.eTag,
-          entry.size,
-          Boolean(entry.folder),
-        ]),
-      ),
+      url,
+      stamp: JSON.stringify([chain.map(stamp), url]),
     };
   }
 
@@ -169,7 +232,7 @@ export class GraphReader {
     endpoint.searchParams.set("$top", "16");
     let url = endpoint;
     const visited = new Set<string>();
-    for (let pages = 0; pages < 4; pages++) {
+    for (let pages = 0; pages < MAX_FOLDER_PAGES; pages++) {
       if (visited.has(url.href)) throw new GraphError();
       visited.add(url.href);
       const page = pageSchema.parse(await this.json(url));
@@ -189,9 +252,14 @@ export class GraphReader {
         throw new GraphError();
       }
     }
+    throw new GraphLimitError("page_limit");
   }
 
-  async content(ref: ItemRef, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+  async content(
+    ref: ItemRef,
+    limit: number,
+    beforeSignedDownload: () => Promise<void>,
+  ): Promise<Uint8Array<ArrayBuffer>> {
     let response = await this.get(itemUrl(ref, "/content"), true);
     if (response.status === 302) {
       const location = response.headers.get("location");
@@ -207,6 +275,7 @@ export class GraphReader {
         url.hash
       )
         throw new GraphError();
+      await beforeSignedDownload();
       response = await this.get(url, false);
     }
     if (response.status !== 200 || response.headers.has("content-range")) {

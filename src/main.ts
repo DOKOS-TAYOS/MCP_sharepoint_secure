@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createAudit } from "./audit.js";
 import {
   createAuthenticator,
   createGraphTokenExchange,
@@ -59,10 +60,7 @@ function start(): void {
     {
       authenticate: createAuthenticator(authSettings),
       exchange: createGraphTokenExchange(authSettings),
-      audit: (tool, outcome): void =>
-        console.info(
-          JSON.stringify({ event: "sharepoint_tool", tool, outcome }),
-        ),
+      audit: createAudit(process.env.AUDIT_MODE ?? "all", console.info),
     },
   );
   server.on("error", (): void => {

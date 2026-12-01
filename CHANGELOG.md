@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Discover authorized SharePoint roots without client-supplied IDs, and add OpenAI-compatible filename search and document fetch.
+- Report incomplete scans, reserve Graph requests for verification and add configurable minimal audit logging.
+- Recheck access before using signed download URLs and re-observe file metadata after walking ancestry.
+- Add offline CSV append with strict schema validation, formula rejection, and byte and row limits.
+
 - Add a read-only MCP service with delegated Entra ID authentication and selected Microsoft Graph access.
 - Add authorized listing, filename search, metadata and bounded UTF-8 text reads.
 - Accept strict YAML and JSON policies through the service and administrator CLI.

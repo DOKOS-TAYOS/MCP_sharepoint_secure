@@ -26,7 +26,9 @@ Exit codes are `0` for success or a simulated allow, `1` for invalid usage or co
 
 ## Run a pilot
 
-The service provides `list_files`, `search_files`, `get_metadata` and `read_file` over Streamable HTTP at `/mcp`. Search matches filenames in authorized folders. Content reads support small UTF-8 TXT and CSV files. Each tool requires a local policy grant and delegated SharePoint access. SharePoint write operations are disabled.
+The read-only service runs over Streamable HTTP at `/mcp`. Start with `list_resource_roots` to discover the configured roots you can access, then pass the returned IDs to `list_files`, `search_files`, `get_metadata` or `read_file`. The `search` and `fetch` tools follow OpenAI's MCP contract for ChatGPT deep research and company knowledge. They search filenames and retrieve small UTF-8 TXT or CSV documents. All tools use the local policy and delegated SharePoint access. [OpenAI MCP server guide](https://developers.openai.com/api/docs/mcp)
+
+The [tool guide](docs/CONFIGURATION.md#use-the-read-tools) covers scan limits and the [audit settings](docs/CONFIGURATION.md#audit-logging) control which outcomes are logged. The [offline CSV append module](docs/ARCHITECTURE.md#offline-csv-append) produces replacement bytes in memory. SharePoint writes remain disabled.
 
 Follow the [administrator setup and Docker deployment](docs/CONFIGURATION.md#deploy-a-pilot) to register the applications, grant access to a test site, configure the endpoint and run the live verification checklist.
 

@@ -6,9 +6,10 @@ The service is a single process. An administrator supplies a policy file and dep
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `src/yaml.ts`, `src/config.ts`, `src/policy.ts`    | Read bounded YAML or JSON, validate the canonical schema and make authorization decisions.                             |
 | `src/auth.ts`                                      | Verify a tenant-specific Entra access token with JOSE and exchange it through MSAL for delegated Graph access.         |
-| `src/server.ts`, `src/main.ts`                     | Set up the official MCP SDK's stateless Streamable HTTP server, validate requests and emit audit events.               |
+| `src/server.ts`, `src/main.ts`, `src/audit.ts`     | Set up MCP transport, validate requests and emit minimal JSON tool events.                                             |
 | `src/graph.ts`, `src/http-body.ts`                 | Read bounded Microsoft Graph v1.0 responses, verify drive and item IDs, resolve current ancestry and handle downloads. |
 | `src/service.ts`                                   | Apply the same policy engine to direct access, queried folders and every discovery result.                             |
+| `src/csv-append.ts`                                | Validate existing CSV and new rows and construct replacement bytes offline.                                            |
 | `src/cli.mjs`, `config/`                           | Validate policy and review simulated access locally using fictional examples.                                          |
 | `tests/`, `.github/workflows/ci.yml`, `Dockerfile` | Verify the service without credentials on Windows and Linux and build the Linux container.                             |
 
@@ -16,11 +17,28 @@ The service is a single process. An administrator supplies a policy file and dep
 
 1. The endpoint checks the request host and any Origin header, verifies the Entra bearer and accepts a bounded JSON-RPC message. Discovery advertises the public MCP URL and tenant issuer. The SDK handles MCP initialization, tool discovery and calls.
 2. A tool call exchanges the incoming assertion for a separate delegated Graph token with `Sites.Selected`. A local rule for the operation and drive must exist before an item is requested from Graph.
-3. The Graph adapter reads the item by stable ID and walks its current parents to the drive root. It rejects foreign drives, external references, unsupported facets and cycles. The policy engine checks the verified facts against a single complete rule.
-4. Listing reads immediate children. Search walks authorized folders breadth first and matches a case-insensitive substring in filenames. Candidate IDs from each page are resolved independently. The server verifies that each result still belongs to the expected folder and that its policy checks still pass before returning metadata.
-5. Reading checks the configured extension and byte cap, retrieves the content, then re-resolves the complete ancestry and compares the item version and metadata. It returns UTF-8 text only after both checks agree.
+3. Root discovery starts from assigned read-only rules, resolves configured IDs with the caller's delegated token and returns verified roots and operations. Direct access checks the operation and drive against the same grants before looking up the item. The Graph adapter walks ancestry to the drive root and rereads the leaf to catch moves during the walk. It rejects foreign drives, external references, unsupported facets and cycles. The policy engine checks the verified facts against one complete rule.
+4. Listing reads immediate children. Search walks authorized folders breadth first and matches filenames. Candidate IDs from each page are resolved independently. The server saves budget to check each match again, then rechecks the scoped root. ChatGPT search shares one request and candidate budget across configured search roots and requires a read grant for each result. Overlapping roots produce one result per item.
+5. Reading checks the configured extension, version tag and byte cap. It compares all observed ancestry and metadata again before following a signed download redirect and after reading the bytes. It returns UTF-8 text only after these checks agree.
 
-The cost of resolving one item is linear in its ancestor depth, up to 24 ancestors. Discovery examines at most 64 candidate rows and four Graph pages per visited folder. Each tool uses at most 240 Graph or download requests, shares a 20-second request deadline, and returns at most 20 discovery results. Results are bounded samples. Pagination stays inside the server and the response contains no cursors, counts, previews or URLs from Graph.
+The cost of resolving one item is linear in its ancestor depth, up to 24 ancestors. Discovery and searches return at most 20 results and indicate when a bound was reached. The [tool guide](CONFIGURATION.md#use-the-read-tools) describes the shared budgets and status fields.
+
+## Offline CSV append
+
+`appendCsv(existing, rows, limits)` takes existing UTF-8 bytes, an array of ordered string rows, and mandatory `columns`, `max_file_bytes` and `max_rows_per_call` limits. It returns a new buffer or throws `CsvAppendError`. The caller must enforce policy separately.
+
+```js
+import { appendCsv } from "./dist/csv-append.js";
+
+const existing = Buffer.from("name,note\r\n");
+const updated = appendCsv(existing, [["Demo", "Checked"]], {
+  columns: ["name", "note"],
+  max_file_bytes: 4096,
+  max_rows_per_call: 10,
+});
+```
+
+The parser checks every record against the exact ordered header. It accepts a BOM, quoted fields and CRLF, LF or CR record endings. The serializer uses the first record ending from the source, or CRLF for a header without a terminator. It adds a separator when needed and keeps the original bytes as the exact prefix. Encoded byte limits include separators, quotes and escapes. The row limit counts rows supplied for this append. The module performs no file I/O or network requests. [Node.js CSV](https://csv.js.org/)
 
 ## Integration and remaining work
 
@@ -28,4 +46,4 @@ The pinned official MCP SDK provides transport and tool registration. Microsoft 
 
 The [administrator checklist](CONFIGURATION.md#verify-in-a-real-tenant) is the next gate. It covers discovery and client authentication, delegated permissions, ID and parent shapes, downloads, moves and revocation. The mocks do not establish atomicity for reads during concurrent changes. [Microsoft Graph content download](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0)
 
-Before adding another operation, extend the narrow tool contract and route it through the existing policy decision. Add denial tests for every new capability. Any CSV append implementation must first meet the [write gate](SECURITY.md#write-gate).
+Runtime integration of CSV append remains subject to the [write gate](SECURITY.md#write-gate).

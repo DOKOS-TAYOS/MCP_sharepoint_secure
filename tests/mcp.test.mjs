@@ -15,6 +15,7 @@ const firstDrive = "b!library-one";
 const secondDrive = "b!library-two";
 const graph = "https://graph.microsoft.com";
 const downloadHost = "fixture.sharepoint.com";
+const reportUrl = `https://${downloadHost}/sites/pilot/Documents/Report.txt`;
 const folder = { drive_id: firstDrive, item_id: "scope" };
 const allowed = { drive_id: firstDrive, item_id: "allowed" };
 const denied = {
@@ -25,7 +26,7 @@ const denied = {
 };
 const originalText = "demo\n";
 
-const policy = parsePolicy({
+const policyConfig = {
   version: 1,
   default: "deny",
   tenant_id: tenant,
@@ -55,7 +56,8 @@ const policy = parsePolicy({
     users: { [firstUser]: ["one"], [secondUser]: ["two"] },
     groups: {},
   },
-});
+};
+const policy = parsePolicy(policyConfig);
 
 /** @param {string} drive @param {string} id @param {string} name @param {string} [parent] @param {boolean} isFolder @returns {object} */
 function driveItem(drive, id, name, parent, isFolder = false) {
@@ -74,6 +76,11 @@ function driveItem(drive, id, name, parent, isFolder = false) {
  * @typedef {{
  *   content?: () => Response,
  *   afterContent?: (item: object) => void,
+ *   beforeDownload?: (items: object) => void,
+ *   beforeMetadata?: (id: string, items: object) => void,
+ *   items?: (items: object) => void,
+ *   page?: (url: URL) => object,
+ *   policy?: object,
  *   download?: string,
  *   next?: string,
  * }} FixtureOptions
@@ -86,7 +93,10 @@ async function fixture(context, options = {}) {
     scope: driveItem(firstDrive, "scope", "Shared", "root", true),
     other: driveItem(firstDrive, "other", "Other folder", "root", true),
     nested: driveItem(firstDrive, "nested", "Nested", "scope", true),
-    allowed: driveItem(firstDrive, "allowed", "Report.txt", "scope"),
+    allowed: {
+      ...driveItem(firstDrive, "allowed", "Report.txt", "scope"),
+      webUrl: reportUrl,
+    },
     csv: driveItem(firstDrive, "csv", "Quarterly Report.csv", "nested"),
     wrong: driveItem(firstDrive, "wrong", "Hidden.xlsx", "scope"),
     moved: driveItem(firstDrive, "moved", "Private Report.txt", "other"),
@@ -116,12 +126,13 @@ async function fixture(context, options = {}) {
     root: driveItem(secondDrive, "root", "Library Two", undefined, true),
     allowed: driveItem(secondDrive, "allowed", "Second Library.txt", "root"),
   };
+  options.items?.(firstItems);
   const calls = [];
   const audits = [];
   let base;
   const server = createMcpHttpServer(
     {
-      policy,
+      policy: options.policy ?? policy,
       get publicUrl() {
         return base;
       },
@@ -154,6 +165,7 @@ async function fixture(context, options = {}) {
         });
         assert.equal(init.redirect, "manual");
         assert.equal(init.method, "GET");
+        assert.equal(init.cache, "no-store");
         if (url.hostname === downloadHost) {
           assert.equal(authorization, null);
           const content = options.content?.() ?? new Response(originalText);
@@ -169,6 +181,7 @@ async function fixture(context, options = {}) {
         else if (drive === secondDrive)
           assert.equal(authorization, "Bearer delegated-second");
         else assert.fail("Unexpected drive access.");
+        if (!action) options.beforeMetadata?.(item, firstItems);
         const data =
           Object.hasOwn(firstItems, item) && drive === firstDrive
             ? firstItems[item]
@@ -183,6 +196,7 @@ async function fixture(context, options = {}) {
           if (item === "nested")
             return Response.json({ value: [{ id: "csv" }] });
           assert.equal(item, "scope");
+          if (options.page) return Response.json(options.page(url));
           if (url.searchParams.has("$skiptoken"))
             return Response.json({
               value: [{ id: "allowed" }, { id: "nested" }, { id: "allowed" }],
@@ -201,6 +215,7 @@ async function fixture(context, options = {}) {
           });
         }
         if (action === "content") {
+          options.beforeDownload?.(firstItems);
           return new Response("", {
             status: 302,
             headers: {
@@ -249,20 +264,25 @@ for (const download of [
   });
 }
 
-test("the official SDK exposes four read-only tools and filters list/search across internal pages", async (context) => {
+test("the official SDK exposes only read tools and filters list/search across internal pages", async (context) => {
   const { connect, calls, audits } = await fixture(context);
   const client = await connect();
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    "fetch",
     "get_metadata",
     "list_files",
+    "list_resource_roots",
     "read_file",
+    "search",
     "search_files",
   ]);
   assert.ok(
     tools.every(
       (tool) =>
-        tool.annotations.readOnlyHint && !tool.annotations.destructiveHint,
+        tool.annotations.readOnlyHint &&
+        !tool.annotations.destructiveHint &&
+        tool.annotations.openWorldHint === false,
     ),
   );
   const list = await client.callTool({ name: "list_files", arguments: folder });
@@ -413,6 +433,9 @@ for (const [label, change] of Object.entries({
   "a rename to a denied extension": (items) => {
     items.allowed.name = "Report.pdf";
   },
+  "loss of native access": (items) => {
+    delete items.allowed;
+  },
 })) {
   test(`read discards downloaded bytes after ${label}`, async (context) => {
     const { connect } = await fixture(context, { afterContent: change });
@@ -537,4 +560,365 @@ test("HTTP discovery, bearer challenges, Host/Origin checks and request limits w
     415,
   );
   assert.equal(calls.length, 0);
+});
+
+test("discover configured roots without IDs and omit native denials and append-only grants", async (context) => {
+  const scopedPolicy = parsePolicy({
+    ...policyConfig,
+    resources: {
+      ...policy.resources,
+      inaccessible: { ...allowed, item_id: "native", kind: "file" },
+      append_only: { ...allowed, item_id: "csv", kind: "file" },
+      wrong_kind: { ...allowed, kind: "folder" },
+    },
+    roles: {
+      ...policyConfig.roles,
+      one: {
+        allow: [
+          ...policy.roles.one,
+          { resource: "inaccessible", operations: ["get_metadata"] },
+          { resource: "wrong_kind", operations: ["list"] },
+          {
+            resource: "append_only",
+            operations: ["append_csv"],
+            extensions: ["csv"],
+            constraints: {
+              columns: ["title"],
+              max_file_bytes: 64,
+              max_rows_per_call: 1,
+            },
+          },
+        ],
+      },
+    },
+  });
+  const { connect, calls } = await fixture(context, { policy: scopedPolicy });
+  const first = await connect();
+  const { tools } = await first.listTools();
+  const searchTool = tools.find(({ name }) => name === "search");
+  const fetchTool = tools.find(({ name }) => name === "fetch");
+  assert.deepEqual(searchTool.inputSchema.required, ["query"]);
+  assert.deepEqual(searchTool.outputSchema.required, ["results"]);
+  assert.deepEqual(fetchTool.inputSchema.required, ["id"]);
+  assert.equal(fetchTool.inputSchema.properties.id.type, "string");
+  assert.deepEqual(fetchTool.outputSchema.required.sort(), [
+    "id",
+    "text",
+    "title",
+    "url",
+  ]);
+  const result = await first.callTool({
+    name: "list_resource_roots",
+    arguments: {},
+  });
+  assert.deepEqual(result.structuredContent, {
+    roots: [
+      {
+        ...folder,
+        alias: "one",
+        kind: "folder",
+        name: "Shared",
+        operations: ["list", "search", "get_metadata"],
+      },
+    ],
+    complete: true,
+    limits: [],
+  });
+  assert.ok(
+    calls.every(
+      ({ url }) =>
+        url.pathname.startsWith(`/v1.0/drives/${firstDrive}/`) &&
+        !url.pathname.endsWith("/items/csv"),
+    ),
+  );
+  const second = await connect("second");
+  const other = await second.callTool({
+    name: "list_resource_roots",
+    arguments: {},
+  });
+  assert.deepEqual(
+    other.structuredContent.roots.map(({ alias }) => alias),
+    ["two"],
+  );
+  const count = calls.length;
+  assert.equal(
+    (await second.callTool({ name: "list_resource_roots", arguments: folder }))
+      .isError,
+    true,
+  );
+  assert.equal(calls.length, count);
+});
+
+test("ChatGPT search and fetch use the official payloads and reauthorize supplied IDs", async (context) => {
+  const { connect, calls, audits } = await fixture(context);
+  const first = await connect();
+  const result = await first.callTool({
+    name: "search",
+    arguments: { query: "report" },
+  });
+  const doc = {
+    id: `${firstDrive}.allowed`,
+    title: "Report.txt",
+    url: reportUrl,
+  };
+  assert.deepEqual(result.structuredContent, {
+    results: [
+      doc,
+      { id: `${firstDrive}.csv`, title: "Quarterly Report.csv", url: "" },
+    ],
+  });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent) },
+  ]);
+  assert.deepEqual(result._meta["sharepointSecure/scan"], {
+    complete: true,
+    limits: [],
+  });
+  assert.ok(
+    calls.every(
+      ({ url }) => url.origin === graph && !url.pathname.endsWith("/content"),
+    ),
+  );
+
+  const full = await first.callTool({
+    name: "fetch",
+    arguments: { id: doc.id },
+  });
+  assert.deepEqual(full.structuredContent, { ...doc, text: originalText });
+  assert.deepEqual(full.content, [
+    { type: "text", text: JSON.stringify(full.structuredContent) },
+  ]);
+  assert.deepEqual(
+    await first.callTool({
+      name: "fetch",
+      arguments: { id: `${firstDrive}.moved` },
+    }),
+    denied,
+  );
+  const before = calls.length;
+  const second = await connect("second");
+  assert.deepEqual(
+    await second.callTool({ name: "fetch", arguments: { id: doc.id } }),
+    denied,
+  );
+  assert.deepEqual(
+    (await second.callTool({ name: "search", arguments: { query: "report" } }))
+      .structuredContent,
+    { results: [] },
+  );
+  assert.equal(
+    (await first.callTool({ name: "fetch", arguments: { id: "../allowed" } }))
+      .isError,
+    true,
+  );
+  assert.equal(calls.length, before);
+  assert.deepEqual(
+    audits.map(({ outcome }) => outcome),
+    ["success", "success", "rejected", "rejected", "success"],
+  );
+});
+
+test("global search requires search and read grants, including for direct file roots", async (context) => {
+  const scopedPolicy = parsePolicy({
+    ...policyConfig,
+    resources: { ...policy.resources, exact: { ...allowed, kind: "file" } },
+    roles: {
+      ...policyConfig.roles,
+      one: {
+        allow: [
+          { resource: "one", operations: ["search"] },
+          {
+            resource: "exact",
+            operations: ["search", "read"],
+            extensions: ["txt"],
+            constraints: { max_file_bytes: 64 },
+          },
+        ],
+      },
+    },
+  });
+  const { connect } = await fixture(context, { policy: scopedPolicy });
+  const client = await connect();
+  const result = await client.callTool({
+    name: "search",
+    arguments: { query: "report" },
+  });
+  assert.deepEqual(
+    result.structuredContent.results.map(({ id }) => id),
+    [`${firstDrive}.allowed`],
+  );
+  assert.deepEqual(
+    await client.callTool({
+      name: "fetch",
+      arguments: { id: `${firstDrive}.csv` },
+    }),
+    denied,
+  );
+});
+
+for (const webUrl of [
+  "https://foreign.invalid/Report.txt",
+  `https://${downloadHost}/Report.txt?access=private-ticket`,
+  `https://${downloadHost}/:t:/s/link-token/Report.txt`,
+  `https://${downloadHost}/_layouts/15/Report.txt`,
+  `https://${downloadHost}/Wrong.txt`,
+]) {
+  test(`unsafe Graph citation is omitted (${new URL(webUrl).pathname})`, async (context) => {
+    const { connect, calls } = await fixture(context, {
+      items: (items) => {
+        items.allowed.webUrl = webUrl;
+      },
+    });
+    const client = await connect();
+    const result = await client.callTool({
+      name: "search",
+      arguments: { query: "Report.txt" },
+    });
+    assert.equal(result.structuredContent.results[0].url, "");
+    assert.ok(calls.every(({ url }) => url.origin === graph));
+  });
+}
+
+test("search reports the page cap with verified matches and keeps the OpenAI result shape", async (context) => {
+  const { connect, calls, audits } = await fixture(context, {
+    page: (url) => {
+      const next = new URL(url);
+      next.searchParams.set(
+        "$skiptoken",
+        String(Number(url.searchParams.get("$skiptoken")) + 1),
+      );
+      return { value: [{ id: "allowed" }], "@odata.nextLink": next.href };
+    },
+  });
+  const client = await connect();
+  const result = await client.callTool({
+    name: "search",
+    arguments: { query: "Report.txt" },
+  });
+  assert.equal(result.structuredContent.results.length, 1);
+  assert.deepEqual(result._meta["sharepointSecure/scan"], {
+    complete: false,
+    limits: ["page_limit"],
+  });
+  assert.equal(
+    calls.filter(({ url }) => url.pathname.endsWith("/children")).length,
+    4,
+  );
+  assert.deepEqual(audits, [{ tool: "search", outcome: "partial" }]);
+  assert.doesNotMatch(JSON.stringify(result), /skiptoken|nextLink/);
+});
+
+test("a request-budget stop preserves only rechecked partial matches and never retries", async (context) => {
+  const extra = Array.from({ length: 60 }, (_, index) => `extra${index}`);
+  const { connect, calls } = await fixture(context, {
+    items: (items) => {
+      for (const id of extra)
+        items[id] = driveItem(firstDrive, id, `${id}.txt`, "scope");
+    },
+    page: () => ({ value: ["allowed", ...extra].map((id) => ({ id })) }),
+  });
+  const client = await connect();
+  const result = await client.callTool({
+    name: "search_files",
+    arguments: { ...folder, query: "report" },
+  });
+  assert.deepEqual(result.structuredContent, {
+    items: [{ ...allowed, kind: "file", name: "Report.txt" }],
+    complete: false,
+    limits: ["graph_budget"],
+  });
+  assert.ok(calls.length > 150 && calls.length <= 240);
+  assert.equal(calls.at(-1).url.pathname.split("/").at(-1), "scope");
+  assert.equal(
+    calls.filter(({ url }) => url.pathname.endsWith("/items/allowed")).length,
+    4,
+  );
+});
+
+test("candidate and result caps report partial status", async (context) => {
+  const extra = Array.from({ length: 21 }, (_, index) => `extra${index}`);
+  const { connect } = await fixture(context, {
+    items: (items) => {
+      for (const id of extra)
+        items[id] = driveItem(firstDrive, id, `${id}.txt`, "scope");
+    },
+    page: (url) => {
+      if (url.searchParams.has("$skiptoken"))
+        return { value: [{ id: "allowed" }] };
+      const next = new URL(url);
+      next.searchParams.set("$skiptoken", "next");
+      return {
+        value: [...extra, ...Array(43).fill("allowed")].map((id) => ({ id })),
+        "@odata.nextLink": next.href,
+      };
+    },
+  });
+  const client = await connect();
+  const limitedRows = await client.callTool({
+    name: "search_files",
+    arguments: { ...folder, query: "absent" },
+  });
+  assert.deepEqual(limitedRows.structuredContent, {
+    items: [],
+    complete: false,
+    limits: ["candidate_limit"],
+  });
+  const limitedResults = await client.callTool({
+    name: "list_files",
+    arguments: folder,
+  });
+  assert.equal(limitedResults.structuredContent.items.length, 20);
+  assert.deepEqual(limitedResults.structuredContent.limits, ["result_limit"]);
+});
+
+test("fetch denies an access revocation before following the signed redirect", async (context) => {
+  const { connect, calls } = await fixture(context, {
+    beforeDownload: (items) => {
+      delete items.allowed;
+    },
+  });
+  const client = await connect();
+  assert.deepEqual(
+    await client.callTool({
+      name: "fetch",
+      arguments: { id: `${firstDrive}.allowed` },
+    }),
+    denied,
+  );
+  assert.ok(calls.some(({ url }) => url.pathname.endsWith("/content")));
+  assert.ok(calls.every(({ url }) => url.origin === graph));
+});
+
+test("a leaf move during ancestry resolution stops the read before requesting content", async (context) => {
+  const { connect, calls } = await fixture(context, {
+    beforeMetadata: (id, items) => {
+      if (id === "scope") items.allowed.parentReference.id = "other";
+    },
+  });
+  const client = await connect();
+  assert.deepEqual(
+    await client.callTool({ name: "read_file", arguments: allowed }),
+    denied,
+  );
+  assert.ok(calls.every(({ url }) => !url.pathname.endsWith("/content")));
+});
+
+test("search discards a previously matched item when its recheck detects a change", async (context) => {
+  let observations = 0;
+  const { connect } = await fixture(context, {
+    beforeMetadata: (id, items) => {
+      if (id === "allowed" && ++observations === 3)
+        items.allowed.parentReference.id = "other";
+    },
+  });
+  const client = await connect();
+  const result = await client.callTool({
+    name: "search",
+    arguments: { query: "Report.txt" },
+  });
+  assert.deepEqual(result.structuredContent, { results: [] });
+  assert.deepEqual(result._meta["sharepointSecure/scan"], {
+    complete: false,
+    limits: ["source_changed"],
+  });
 });
