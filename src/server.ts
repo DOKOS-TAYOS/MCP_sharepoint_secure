@@ -87,7 +87,9 @@ export function createMcpHttpServer(
   dependencies: Dependencies,
 ): Server {
   if (settings.policy.provider === "google_drive")
-    throw new Error("Google policy cannot be served by the Microsoft endpoint.");
+    throw new Error(
+      "Google policy cannot be served by the Microsoft endpoint.",
+    );
   let active = 0;
 
   async function handle(

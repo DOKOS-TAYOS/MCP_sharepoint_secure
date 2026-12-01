@@ -110,8 +110,7 @@ export class GoogleMcpClient {
   ): Promise<unknown> {
     if (!readTools.includes(tool)) throw new ProviderError();
     this.signal.throwIfAborted();
-    if (this.remaining === 0)
-      throw new ProviderLimitError("provider_budget");
+    if (this.remaining === 0) throw new ProviderLimitError("provider_budget");
     this.remaining--;
     const id = ++this.sequence;
     const response = await this.fetcher(endpoint, {

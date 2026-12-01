@@ -10,11 +10,11 @@ This is an experimental, single-account **stdio** MCP service. It uses Google's 
 
 ## 1. Build and authorize
 
-~~~sh
+```sh
 npm ci
 npm run build
 node dist/google-login.js /private/client.json /private/google-token.json
-~~~
+```
 
 Replace paths with your own absolute paths. On Windows, quote paths containing spaces. Open the printed Google authorization URL in your local browser and confirm the intended account and read-only scope. The helper uses a temporary listener bound to 127.0.0.1, authorization code with state and PKCE, and requests only identity/email and drive.readonly scopes. It verifies the returned account using Google UserInfo, queries the My Drive root through the official MCP, and prints its canonical ID and the Google account subject. The token is stored in a new local file; no existing file is overwritten. It expires in at most one hour, and no refresh token is stored. To renew it, stop the pilot, remove or replace the old file deliberately and run login again. Do not copy tokens or OAuth secrets into an AI conversation.
 
@@ -24,9 +24,9 @@ If Google rejects the readonly scope or root lookup, stop and investigate the ac
 
 Copy [policy.google.example.yaml](../config/policy.google.example.yaml) to a private file and replace the fictional account and file/folder/drive IDs. Alternatively generate an empty policy:
 
-~~~sh
+```sh
 npm run guard -- init-google 123456789012345678901 /private/policy.json
-~~~
+```
 
 Use the Google subject printed by login, not an email address. Under assignments.users the same subject must be assigned explicitly to a role. Google group membership is not verified, so groups must be empty.
 
@@ -38,10 +38,10 @@ Use the Google subject printed by login, not an email address. Under assignments
 
 Validate the policy, then run a redacted diagnostic (no file contents, names or IDs are printed):
 
-~~~sh
+```sh
 npm run guard -- validate /private/policy.yaml
 node dist/google-local.js /private/policy.yaml /private/google-token.json --check
-~~~
+```
 
 The diagnostic verifies the account and reports the number of authorized roots and whether the scan is complete. It does not certify every resource's access.
 
@@ -49,13 +49,13 @@ The diagnostic verifies the account and reports the number of authorized roots a
 
 Configure a local stdio-capable client to launch the following command and pass absolute paths:
 
-~~~sh
+```sh
 node /path/to/repository/dist/google-local.js /private/policy.yaml /private/google-token.json
-~~~
+```
 
 Example client configuration (the exact configuration location depends on the client):
 
-~~~json
+```json
 {
   "mcpServers": {
     "google-document-guard": {
@@ -68,7 +68,7 @@ Example client configuration (the exact configuration location depends on the cl
     }
   }
 }
-~~~
+```
 
 The server exposes list_resource_roots, list_files, search_files, get_metadata, read_file, search and fetch. It does not expose the upstream tools directly. Stdout is reserved for MCP; minimal audit events go to stderr. AUDIT_MODE may be all, problems or off. Only an OS-trusted local process should launch this service; do not expose its stdio or credential through an unauthenticated bridge.
 

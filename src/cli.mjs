@@ -1,6 +1,11 @@
 import { writeFileSync } from "node:fs";
 import { parsePolicy, PolicyConfigError } from "../dist/config.js";
-import { assignedRoles, authorize, isGoogleSubject, isGuid } from "../dist/policy.js";
+import {
+  assignedRoles,
+  authorize,
+  isGoogleSubject,
+  isGuid,
+} from "../dist/policy.js";
 import { loadPolicy, readConfig } from "../dist/yaml.js";
 
 /** @param {object} result @returns {void} */

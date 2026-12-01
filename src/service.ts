@@ -367,7 +367,9 @@ export class DocumentService {
             folders.push(item_id);
           if (match(candidate)) {
             matches.push(candidate);
-            reserve += this.graph.resolveCost(candidate.target.ancestors.length);
+            reserve += this.graph.resolveCost(
+              candidate.target.ancestors.length,
+            );
           }
           if (matches.length >= resultLimit) {
             scan.limits.add("result_limit");

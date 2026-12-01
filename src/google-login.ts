@@ -12,7 +12,9 @@ import { readConfig } from "./yaml.js";
 const readScope = "https://www.googleapis.com/auth/drive.readonly";
 const clientSchema = z.object({
   installed: z.object({
-    client_id: z.string().regex(/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/),
+    client_id: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/),
     client_secret: z.string().min(1).max(2048),
   }),
 });
@@ -76,7 +78,9 @@ async function authorizeInBrowser(
         return;
       }
       response.once("finish", () => accept(code));
-      response.end("Authorization received. Close this tab and return to the terminal.");
+      response.end(
+        "Authorization received. Close this tab and return to the terminal.",
+      );
     },
   );
   server.listen(0, "127.0.0.1");

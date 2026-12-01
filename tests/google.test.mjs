@@ -78,7 +78,11 @@ function file(id, title, mimeType, parentId) {
 
 /** @param {number} id @param {object} result */
 function response(id, result) {
-  return Response.json({ jsonrpc: "2.0", id, result: { structuredContent: result } });
+  return Response.json({
+    jsonrpc: "2.0",
+    id,
+    result: { structuredContent: result },
+  });
 }
 
 /** @param {object} [options] */
@@ -140,14 +144,18 @@ function fixture(options = {}) {
       if (name === "search_files") {
         assert.equal(args.excludeContentSnippets, true);
         assert.equal(args.pageSize, 16);
-        const parent = /^parentId = '([A-Za-z0-9_-]+)' and trashed = false$/.exec(
-          args.query,
-        )?.[1];
+        const parent =
+          /^parentId = '([A-Za-z0-9_-]+)' and trashed = false$/.exec(
+            args.query,
+          )?.[1];
         assert.ok(parent);
         return response(request.id, {
           files: Object.values(files)
             .filter((item) => item.parentId === parent)
-            .map((item) => ({ id: item.id, contentSnippet: "untrusted snippet" })),
+            .map((item) => ({
+              id: item.id,
+              contentSnippet: "untrusted snippet",
+            })),
         });
       }
       if (name === "download_file_content") {
@@ -172,7 +180,11 @@ function fixture(options = {}) {
     email,
     policy.restrictions?.sharing !== undefined,
   );
-  return { calls, reader, service: new DocumentService(policy, identity, reader) };
+  return {
+    calls,
+    reader,
+    service: new DocumentService(policy, identity, reader),
+  };
 }
 
 test("Google policy grants only the bound provider and account", () => {
@@ -190,8 +202,10 @@ test("Google policy grants only the bound provider and account", () => {
   const request = { identity, target, operation: "read" };
   assert.equal(authorize(policy, request).allowed, true);
   assert.equal(
-    authorize(policy, { ...request, target: { ...target, provider: "microsoft" } })
-      .allowed,
+    authorize(policy, {
+      ...request,
+      target: { ...target, provider: "microsoft" },
+    }).allowed,
     false,
   );
   assert.equal(
@@ -211,7 +225,7 @@ test("Google policy grants only the bound provider and account", () => {
   assert.throws(() =>
     parsePolicy({
       ...config,
-      assignments: { users: { "999": ["researcher"] }, groups: {} },
+      assignments: { users: { 999: ["researcher"] }, groups: {} },
     }),
   );
   assert.throws(() =>
@@ -233,7 +247,10 @@ test("identity is checked at the fixed Google UserInfo endpoint", async () => {
     parseGoogleCredential(credential),
     AbortSignal.timeout(1000),
     async (url, init) => {
-      assert.equal(String(url), "https://openidconnect.googleapis.com/v1/userinfo");
+      assert.equal(
+        String(url),
+        "https://openidconnect.googleapis.com/v1/userinfo",
+      );
       assert.equal(init.redirect, "error");
       return Response.json({ sub: account, email, email_verified: true });
     },
@@ -269,11 +286,17 @@ test("Google read uses the common policy, exact bytes and bounded MCP tools", as
     url: "https://drive.google.com/open?id=report",
     text,
   });
-  assert.equal(calls.filter(({ name }) => name === "download_file_content").length, 1);
+  assert.equal(
+    calls.filter(({ name }) => name === "download_file_content").length,
+    1,
+  );
   assert.ok(calls.every(({ name }) => name !== "get_file_permissions"));
   await assert.rejects(() => service.fetch({ ...ref, item_id: "secret" }));
   await assert.rejects(() => service.fetch({ ...ref, item_id: "shortcut" }));
-  assert.equal(calls.filter(({ name }) => name === "download_file_content").length, 1);
+  assert.equal(
+    calls.filter(({ name }) => name === "download_file_content").length,
+    1,
+  );
 });
 
 test("Google search returns only verified readable files, not snippets", async () => {
@@ -347,10 +370,18 @@ test("Google rejects shared-with-me items with unverified ancestry", async () =>
 
 test("Google rejects mismatched drives, shortcuts, trashed items and cycles", async () => {
   const cases = [
-    (files) => { files.report.sharedDriveId = "another-drive"; },
-    (files) => { files.report.shortcutDetails = { targetFileId: "secret" }; },
-    (files) => { files.report.trashed = true; },
-    (files) => { files.research.parentId = "research"; },
+    (files) => {
+      files.report.sharedDriveId = "another-drive";
+    },
+    (files) => {
+      files.report.shortcutDetails = { targetFileId: "secret" };
+    },
+    (files) => {
+      files.report.trashed = true;
+    },
+    (files) => {
+      files.research.parentId = "research";
+    },
   ];
   for (const change of cases) {
     const { service, calls } = fixture({ files: change });
@@ -361,15 +392,21 @@ test("Google rejects mismatched drives, shortcuts, trashed items and cycles", as
 
 test("Google denies a file moved during a download", async () => {
   const { service } = fixture({
-    afterContent: (files) => { files.report.parentId = rootId; },
+    afterContent: (files) => {
+      files.report.parentId = rootId;
+    },
   });
   await assert.rejects(() => service.fetch(ref));
 });
 
 test("Google rejects download restrictions and native document types", async () => {
   for (const change of [
-    (files) => { files.report.downloadRestriction = { restrictedReader: true }; },
-    (files) => { files.report.mimeType = "application/vnd.google-apps.document"; },
+    (files) => {
+      files.report.downloadRestriction = { restrictedReader: true };
+    },
+    (files) => {
+      files.report.mimeType = "application/vnd.google-apps.document";
+    },
   ]) {
     const { service, calls } = fixture({ files: change });
     await assert.rejects(() => service.fetch(ref));
@@ -383,7 +420,10 @@ test("Google rejects noncanonical base64 and mismatched response IDs", async () 
       override: (request) =>
         request.params.name === "download_file_content"
           ? response(request.id, {
-              id: "report", title: "Report.txt", mimeType: "text/plain", content,
+              id: "report",
+              title: "Report.txt",
+              mimeType: "text/plain",
+              content,
             })
           : undefined,
     });
@@ -417,7 +457,9 @@ test("Google client refuses arbitrary upstream mutation tools and elicitation", 
     },
   );
   await assert.rejects(() => client.call("trash_file", { fileId: "report" }));
-  await assert.rejects(() => client.call("get_file_metadata", { fileId: "report" }));
+  await assert.rejects(() =>
+    client.call("get_file_metadata", { fileId: "report" }),
+  );
 });
 
 test("Google client accepts bounded SSE and text JSON responses", async () => {
@@ -429,7 +471,9 @@ test("Google client accepts bounded SSE and text JSON responses", async () => {
       const result = {
         jsonrpc: "2.0",
         id,
-        result: { content: [{ type: "text", text: JSON.stringify({ id: "ok" }) }] },
+        result: {
+          content: [{ type: "text", text: JSON.stringify({ id: "ok" }) }],
+        },
       };
       return new Response("data: " + JSON.stringify(result) + "\n\n", {
         headers: { "Content-Type": "text/event-stream" },
@@ -444,7 +488,6 @@ test("Google client accepts bounded SSE and text JSON responses", async () => {
 test("Google client rejects wrong JSON-RPC correlation and oversized responses", async () => {
   for (const result of [
     () => response(999, { id: "ok" }),
-    () => new Response("x".repeat(1024 * 1024 + 1), {
       headers: { "Content-Type": "application/json" },
     }),
   ]) {

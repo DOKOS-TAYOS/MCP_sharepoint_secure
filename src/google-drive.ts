@@ -20,7 +20,10 @@ const fileSchema = z.object({
   mimeType: z.string().refine(isMimeType),
   parentId: id.optional(),
   sharedDriveId: id.optional(),
-  fileSize: z.string().regex(/^[0-9]{1,16}$/).optional(),
+  fileSize: z
+    .string()
+    .regex(/^[0-9]{1,16}$/)
+    .optional(),
   owner: z.string().max(320).optional(),
   visibility: z.string().max(64).optional(),
   sharedWithMeTime: z.string().max(64).optional(),
@@ -160,7 +163,10 @@ export class GoogleDriveReader implements DocumentReader {
     return root.id;
   }
 
-  private async sharing(file: DriveFile, sharedDrive: boolean): Promise<Sharing> {
+  private async sharing(
+    file: DriveFile,
+    sharedDrive: boolean,
+  ): Promise<Sharing> {
     if (!this.checkSharing) return undefined;
     if (
       sharedDrive ||
@@ -243,7 +249,11 @@ export class GoogleDriveReader implements DocumentReader {
       chain.push(node);
       sharing.push(await this.sharing(node, sharedDrive));
     }
-    if (!sameDrive(node) || node.parentId !== undefined || node.mimeType !== FOLDER)
+    if (
+      !sameDrive(node) ||
+      node.parentId !== undefined ||
+      node.mimeType !== FOLDER
+    )
       throw new ProviderError(true);
     const latest = await this.item(item.id);
     const latestSharing = await this.sharing(latest, sharedDrive);
@@ -257,7 +267,8 @@ export class GoogleDriveReader implements DocumentReader {
       : sharing.every((value) => value === "private")
         ? "private"
         : undefined;
-    const size = item.fileSize === undefined ? undefined : Number(item.fileSize);
+    const size =
+      item.fileSize === undefined ? undefined : Number(item.fileSize);
     if (size !== undefined && !Number.isSafeInteger(size))
       throw new ProviderError(true);
     // Construct a canonical view link; never expose upstream URLs or resource keys.
@@ -277,7 +288,8 @@ export class GoogleDriveReader implements DocumentReader {
         ...(size === undefined ? {} : { size_bytes: size }),
       },
       version:
-        textMime(item.mimeType) && !item.downloadRestriction?.restrictedReader &&
+        textMime(item.mimeType) &&
+        !item.downloadRestriction?.restrictedReader &&
         !item.downloadRestriction?.restrictedWriter &&
         (!drive ||
           (drive.capabilities?.canDownloadFiles === true &&
