@@ -44,3 +44,15 @@ test("permissions shows configured grants, not effective Graph grants", () => {
   assert.equal(output.native_permissions_verified, false);
   assert.deepEqual(output.configured_grants.map(grant => grant.role), ["reviewer"]);
 });
+
+test("validate the complete restricted YAML policy", () => {
+  const result = run("validate", "config/policy.restricted.example.yaml");
+  assert.equal(result.status, 0, result.stderr);
+});
+test("permissions reports the global restrictions without claiming native access", () => {
+  const result = run("permissions", "config/policy.restricted.example.yaml", "config/identity.example.json");
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.native_permissions_verified, false);
+  assert.deepEqual(output.restrictions.resources.deny, ["private_archive"]);
+});

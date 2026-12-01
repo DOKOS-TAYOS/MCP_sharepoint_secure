@@ -154,9 +154,7 @@ export function restrictionReason(
   }
 
   if (target.kind === "file") {
-    if (
-      !selected(restrictions.extensions, (value) => value === extension)
-    )
+    if (!selected(restrictions.extensions, (value) => value === extension))
       return "restricted_format";
     if (restrictions.mime_types) {
       if (!isMimeType(target.mime_type)) return "unknown_resource_facts";

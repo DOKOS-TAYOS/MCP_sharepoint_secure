@@ -22,7 +22,7 @@ The example contains fictional identifiers. `explain` reports whether one comple
 npm run guard -- init 11111111-1111-1111-1111-111111111111 config/policy.local.json
 ```
 
-Exit codes are `0` for success or a simulated allow, `1` for invalid usage or configuration, and `2` for a simulated denial or invalid identity. Both YAML and JSON policies use the same strict loader.
+Exit codes are `0` for success or a simulated allow, `1` for invalid usage or configuration, and `2` for a simulated denial or invalid identity. Both YAML and JSON policies use the same strict loader. Optional [global restrictions](docs/CONFIGURATION.md#global-restrictions-optional) narrow every role by resource, library, name/glob and file format. See the [complete restricted policy example](config/policy.restricted.example.yaml). Sharing restrictions fail closed until the provider supplies verified sharing facts.
 
 ## Run a pilot
 
