@@ -5,6 +5,7 @@ import type { RestrictionFacts, RestrictionReason, Restrictions } from "./restri
 export const OPERATIONS = Object.freeze(["list", "search", "get_metadata", "read", "append_csv"] as const);
 export type Operation = (typeof OPERATIONS)[number];
 export type Kind = "file" | "folder";
+export type Provider = "microsoft" | "google_drive";
 
 export interface Resource {
   readonly drive_id: string;
@@ -24,7 +25,8 @@ export interface Rule {
   readonly constraints: Constraints;
 }
 export interface Policy {
-  readonly version: 1;
+  readonly version: 1 | 2;
+  readonly provider?: Provider;
   readonly default: "deny";
   readonly tenant_id: string;
   readonly restrictions?: Restrictions;
@@ -36,12 +38,14 @@ export interface Policy {
   };
 }
 export interface Identity {
+  readonly provider?: Provider;
   readonly tenant_id: string;
   readonly user_id: string;
   /** Null means membership was not resolved; only direct user grants are considered. */
   readonly group_ids: readonly string[] | null;
 }
 export interface Target extends RestrictionFacts {
+  readonly provider?: Provider;
   readonly drive_id: string;
   readonly item_id: string;
   readonly kind: Kind;
@@ -72,6 +76,12 @@ const GRAPH_ID = /^[A-Za-z0-9!_-]{1,512}$/;
 export function isGuid(value: unknown): value is string {
   return typeof value === "string" && GUID.test(value);
 }
+export function isGoogleId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,255}$/.test(value);
+}
+export function isGoogleSubject(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9]{1,255}$/.test(value);
+}
 export function isGraphId(value: unknown): value is string {
   return typeof value === "string" && GRAPH_ID.test(value);
 }
@@ -93,13 +103,18 @@ function validSize(value: unknown): value is number {
 function uniqueStrings(value: unknown, predicate: (item: unknown) => item is string): value is readonly string[] {
   return Array.isArray(value) && Array.from(value).every(predicate) && new Set(value).size === value.length;
 }
-function validIdentity(identity: Identity, tenant: string): boolean {
-  return !!identity && isGuid(identity.tenant_id) && identity.tenant_id === tenant && isGuid(identity.user_id)
+function validIdentity(identity: Identity, policy: Policy): boolean {
+  if (!identity || (identity.provider ?? "microsoft") !== (policy.provider ?? "microsoft") || identity.tenant_id !== policy.tenant_id) return false;
+  if (policy.provider === "google_drive") {
+    return isGoogleSubject(identity.user_id) && identity.user_id === policy.tenant_id && identity.group_ids === null;
+  }
+  return isGuid(identity.tenant_id) && isGuid(identity.user_id)
     && (identity.group_ids === null || uniqueStrings(identity.group_ids, isGuid));
 }
-function validTarget(target: Target): boolean {
-  return !!target && isGraphId(target.drive_id) && isGraphId(target.item_id) && isKind(target.kind)
-    && target.external === false && uniqueStrings(target.ancestors, isGraphId)
+function validTarget(target: Target, policy: Policy): boolean {
+  const validId = policy.provider === "google_drive" ? (id: unknown): id is string => isGoogleId(id) && id !== "root" : isGraphId;
+  return !!target && (target.provider ?? "microsoft") === (policy.provider ?? "microsoft") && validId(target.drive_id) && validId(target.item_id) && isKind(target.kind)
+    && target.external === false && uniqueStrings(target.ancestors, validId)
     && !target.ancestors.includes(target.item_id) && typeof target.name === "string"
     && target.name.length > 0 && target.name.length <= 255 && !/[\\/\u0000-\u001f\u007f]/u.test(target.name)
     && target.name !== "." && target.name !== ".." && !/[. ]$/u.test(target.name)
@@ -137,7 +152,7 @@ function matches(rule: Rule, resource: Resource, request: Request): boolean {
 
 /** Configured roles only; null indicates an invalid identity. No Graph permission is checked. */
 export function assignedRoles(policy: Policy, identity: Identity): readonly string[] | null {
-  if (!validIdentity(identity, policy.tenant_id)) return null;
+  if (!validIdentity(identity, policy)) return null;
   const roles = new Set(policy.assignments.users[identity.user_id] ?? []);
   for (const id of identity.group_ids ?? []) {
     for (const role of policy.assignments.groups[id] ?? []) roles.add(role);
@@ -150,7 +165,7 @@ export function authorize(policy: Policy, request: Request): Decision {
   if (!request || typeof request !== "object" || Array.isArray(request)) return { allowed: false, reason: "invalid_request" };
   const roles = assignedRoles(policy, request.identity);
   if (roles === null) return { allowed: false, reason: "invalid_identity" };
-  if (!validTarget(request.target)) return { allowed: false, reason: "invalid_target" };
+  if (!validTarget(request.target, policy)) return { allowed: false, reason: "invalid_target" };
   if (!isOperation(request.operation)) return { allowed: false, reason: "invalid_operation" };
   const restricted = restrictionReason(policy.restrictions, request.target, extension(request.target.name), (alias: string): boolean => {
     const resource = policy.resources[alias];

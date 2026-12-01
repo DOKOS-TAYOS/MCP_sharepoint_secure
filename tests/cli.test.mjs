@@ -56,3 +56,9 @@ test("permissions reports the global restrictions without claiming native access
   assert.equal(output.native_permissions_verified, false);
   assert.deepEqual(output.restrictions.resources.deny, ["private_archive"]);
 });
+
+test("validate Google policy example", () => {
+  const result = run("validate", "config/policy.google.example.yaml");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Google Drive/);
+});

@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { parsePolicy, PolicyConfigError } from "../dist/config.js";
-import { assignedRoles, authorize, isGuid } from "../dist/policy.js";
+import { assignedRoles, authorize, isGoogleSubject, isGuid } from "../dist/policy.js";
 import { loadPolicy, readConfig } from "../dist/yaml.js";
 
 /** @param {object} result @returns {void} */
@@ -36,10 +36,31 @@ function main(args) {
     console.log("Created an empty deny-all policy.");
     return 0;
   }
+  if (command === "init-google" && args.length === 3) {
+    if (!isGoogleSubject(first)) throw new Error("Invalid Google account ID");
+    const config = {
+      version: 2,
+      provider: "google_drive",
+      default: "deny",
+      account_id: first,
+      resources: {},
+      roles: {},
+      assignments: { users: {}, groups: {} },
+    };
+    parsePolicy(config);
+    writeFileSync(second, `${JSON.stringify(config, null, 2)}\n`, {
+      flag: "wx",
+      mode: 0o600,
+    });
+    console.log("Created an empty deny-all Google policy.");
+    return 0;
+  }
   if (command === "validate" && args.length === 2) {
-    loadPolicy(first);
+    const policy = loadPolicy(first);
     console.log(
-      "Policy valid (offline; native SharePoint permissions not checked).",
+      policy.provider === "google_drive"
+        ? "Policy valid (offline; native Google Drive permissions not checked)."
+        : "Policy valid (offline; native SharePoint permissions not checked).",
     );
     return 0;
   }
@@ -65,7 +86,7 @@ function main(args) {
     return 0;
   }
   console.error(
-    "Usage: guard init TENANT_UUID NEW_POLICY | guard validate POLICY | guard explain POLICY REQUEST | guard permissions POLICY IDENTITY",
+    "Usage: guard init TENANT_UUID NEW_POLICY | guard init-google ACCOUNT_ID NEW_POLICY | guard validate POLICY | guard explain POLICY REQUEST | guard permissions POLICY IDENTITY",
   );
   return 1;
 }

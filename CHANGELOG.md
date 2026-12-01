@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extract the common provider reader and read-only MCP tool registration. Add a single-account Google Drive local pilot using the official stateless Drive MCP, read-only OAuth/PKCE, verified ancestry and conservative sharing classification. Live Google verification and remote multi-user authentication remain pending.
+
 - Add optional provider-neutral resource, drive, name/glob, extension, MIME and sharing restrictions. Existing policies are unchanged; sharing requires verified evidence and is not yet supported by the Microsoft adapter.
 
 - Discover authorized SharePoint roots without client-supplied IDs, and add OpenAI-compatible filename search and document fetch.

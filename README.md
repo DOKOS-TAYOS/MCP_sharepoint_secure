@@ -1,6 +1,6 @@
 # MCP SharePoint Secure
 
-A policy-driven, self-hosted MCP server for read-only access to Microsoft SharePoint. An administrator chooses which resources each user can list, search, inspect or read.
+A policy-driven, self-hosted MCP server for read-only access to document stores, starting with Microsoft SharePoint and a local Google Drive pilot. An administrator chooses which resources each user can list, search, inspect or read.
 
 **Development status.** The read-only service is covered by mocked Entra and Graph integration tests. Live tenant and client verification are pending. Use synthetic data for pilot deployment.
 
@@ -31,6 +31,10 @@ The read-only service runs over Streamable HTTP at `/mcp`. Start with `list_reso
 The [tool guide](docs/CONFIGURATION.md#use-the-read-tools) covers scan limits and the [audit settings](docs/CONFIGURATION.md#audit-logging) control which outcomes are logged. The [offline CSV append module](docs/ARCHITECTURE.md#offline-csv-append) produces replacement bytes in memory. SharePoint writes remain disabled.
 
 Follow the [administrator setup and Docker deployment](docs/CONFIGURATION.md#deploy-a-pilot) to register the applications, grant access to a test site, configure the endpoint and run the live verification checklist.
+
+## Google Drive local pilot
+
+The [Google Drive setup](docs/GOOGLE_DRIVE.md) describes the separate single-account stdio entry point, read-only OAuth login and version 2 policy. It calls Google's official remote Drive MCP, not the Drive REST API. It is not a remote multi-user Google deployment and has not been validated with a live account.
 
 ## Design
 

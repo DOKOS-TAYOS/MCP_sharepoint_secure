@@ -1,5 +1,5 @@
-import { MAX_FILE_BYTES, MAX_ROWS_PER_CALL, isAlias, isExtension, isGraphId, isGuid, isKind, isOperation } from "./policy.js";
-import type { Constraints, Policy, Resource, Rule } from "./policy.js";
+import { MAX_FILE_BYTES, MAX_ROWS_PER_CALL, isAlias, isExtension, isGraphId, isGoogleId, isGoogleSubject, isGuid, isKind, isOperation } from "./policy.js";
+import type { Constraints, Policy, Provider, Resource, Rule } from "./policy.js";
 import { isFilterName, isMimeType, MAX_FILTER_VALUES } from "./restrictions.js";
 import type { NameSelection, Restrictions, Selection } from "./restrictions.js";
 
@@ -42,9 +42,9 @@ function integer(value: unknown, path: string, maximum: number): number {
 function column(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\u0000-\u001f\u007f]/u.test(value);
 }
-function resource(value: unknown, path: string): Resource {
+function resource(value: unknown, path: string, validId: (value: unknown) => value is string): Resource {
   const x = object(value, path, ["drive_id", "item_id", "kind"], ["recursive"]);
-  if (!isGraphId(x.drive_id) || !isGraphId(x.item_id)) return fail(path, "invalid Graph identifier");
+  if (!validId(x.drive_id) || !validId(x.item_id)) return fail(path, "invalid provider identifier");
   if (!isKind(x.kind)) return fail(`${path}.kind`, "expected file or folder");
   if (x.recursive !== undefined && typeof x.recursive !== "boolean") return fail(`${path}.recursive`, "expected boolean");
   if (x.kind === "file" && x.recursive === true) return fail(path, "file cannot be recursive");
@@ -104,7 +104,7 @@ function nameSelection(value: unknown, path: string): NameSelection {
     ...(denyGlob ? { deny_glob: denyGlob } : {}),
   });
 }
-function restrictions(value: unknown, resources: Policy["resources"]): Restrictions {
+function restrictions(value: unknown, resources: Policy["resources"], validId: (value: unknown) => value is string): Restrictions {
   const path = "policy.restrictions";
   const x = object(value, path, [], ["resources", "drives", "names", "extensions", "mime_types", "sharing"]);
   const resourceAlias = (item: unknown): item is string => isAlias(item) && Object.hasOwn(resources, item);
@@ -119,7 +119,7 @@ function restrictions(value: unknown, resources: Policy["resources"]): Restricti
   }
   return Object.freeze({
     ...(Object.hasOwn(x, "resources") ? { resources: selection(x.resources, `${path}.resources`, resourceAlias) } : {}),
-    ...(Object.hasOwn(x, "drives") ? { drives: selection(x.drives, `${path}.drives`, isGraphId) } : {}),
+    ...(Object.hasOwn(x, "drives") ? { drives: selection(x.drives, `${path}.drives`, validId) } : {}),
     ...(Object.hasOwn(x, "names") ? { names: nameSelection(x.names, `${path}.names`) } : {}),
     ...(Object.hasOwn(x, "extensions") ? { extensions: selection(x.extensions, `${path}.extensions`, isExtension) } : {}),
     ...(Object.hasOwn(x, "mime_types") ? { mime_types: selection(x.mime_types, `${path}.mime_types`, isMimeType) } : {}),
@@ -129,10 +129,22 @@ function restrictions(value: unknown, resources: Policy["resources"]): Restricti
 
 /** Strict, dependency-free validation of parsed configuration data; never pass raw YAML here. */
 export function parsePolicy(value: unknown): Policy {
-  const x = object(value, "policy", ["version", "default", "tenant_id", "resources", "roles", "assignments"], ["restrictions"]);
-  if (x.version !== 1 || x.default !== "deny") return fail("policy", "expected version 1 and default deny");
-  if (!isGuid(x.tenant_id)) return fail("policy.tenant_id", "expected lowercase Entra tenant UUID");
-  const resources = dictionary(x.resources, "policy.resources", isAlias, resource);
+  const v = object(value, "policy", ["version", "default", "resources", "roles", "assignments"], ["tenant_id", "account_id", "provider", "restrictions"]);
+  if (v.default !== "deny") return fail("policy.default", "expected deny");
+  let provider: Provider;
+  let tenant: string;
+  if (v.version === 1 && !Object.hasOwn(v, "provider") && !Object.hasOwn(v, "account_id") && isGuid(v.tenant_id)) {
+    provider = "microsoft";
+    tenant = v.tenant_id;
+  } else if (v.version === 2 && v.provider === "google_drive" && !Object.hasOwn(v, "tenant_id") && isGoogleSubject(v.account_id)) {
+    provider = "google_drive";
+    tenant = v.account_id;
+  } else {
+    return fail("policy", "expected a version 1 Microsoft tenant or version 2 Google account policy");
+  }
+  const x = v;
+  const validId = provider === "google_drive" ? (id: unknown): id is string => isGoogleId(id) && id !== "root" : isGraphId;
+  const resources = dictionary(x.resources, "policy.resources", isAlias, (entry, path) => resource(entry, path, validId));
   const roles = dictionary(x.roles, "policy.roles", isAlias, (entry, path): readonly Rule[] => {
     const r = object(entry, path, ["allow"]);
     if (!Array.isArray(r.allow) || r.allow.length === 0 || Array.from(r.allow).some(item => item === undefined)) return fail(`${path}.allow`, "expected nonempty rule list");
@@ -144,9 +156,14 @@ export function parsePolicy(value: unknown): Policy {
     for (const name of names) if (!roles[name]) fail(path, "unknown role alias");
     return names;
   };
+  const validUser = provider === "google_drive" ? (id: unknown): id is string => isGoogleSubject(id) && id === tenant : isGuid;
+  const users = dictionary(a.users, "policy.assignments.users", validUser, parseRoles);
+  const groups = dictionary(a.groups, "policy.assignments.groups", isGuid, parseRoles);
+  if (provider === "google_drive" && Object.keys(groups).length) fail("policy.assignments.groups", "Google group membership is not verified");
   return Object.freeze({
-    version: 1, default: "deny", tenant_id: x.tenant_id, resources, roles,
-    ...(Object.hasOwn(x, "restrictions") ? { restrictions: restrictions(x.restrictions, resources) } : {}),
-    assignments: Object.freeze({ users: dictionary(a.users, "policy.assignments.users", isGuid, parseRoles), groups: dictionary(a.groups, "policy.assignments.groups", isGuid, parseRoles) }),
+    version: provider === "google_drive" ? 2 : 1, default: "deny", tenant_id: tenant, resources, roles,
+    ...(provider === "google_drive" ? { provider } : {}),
+    ...(Object.hasOwn(x, "restrictions") ? { restrictions: restrictions(x.restrictions, resources, validId) } : {}),
+    assignments: Object.freeze({ users, groups }),
   });
 }

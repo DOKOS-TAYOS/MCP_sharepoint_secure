@@ -1,12 +1,10 @@
 import {
-  GraphError,
-  GraphLimitError,
-  type GraphReader,
+  type DocumentReader,
   type ItemRef,
-  MAX_FOLDER_PAGES,
-  MAX_RESOLVE_REQUESTS,
+  ProviderError as GraphError,
+  ProviderLimitError as GraphLimitError,
   type Snapshot,
-} from "./graph.js";
+} from "./provider.js";
 import {
   assignedRoles,
   authorize,
@@ -61,23 +59,18 @@ function status(limits: ReadonlySet<ScanLimit>): ScanStatus {
   return { complete: limits.size === 0, limits: [...limits] };
 }
 
-function recheckCost(item: Snapshot): number {
-  const depth = item.target.ancestors.length;
-  return depth === 0 ? 1 : depth + 2;
-}
-
 function skipUnavailable(error: unknown): undefined {
   if (error instanceof GraphError && error.unavailable) return undefined;
   throw error;
 }
 
-export class SharePointReader {
+export class DocumentService {
   private readonly grants: ReadonlyMap<string, ReadonlySet<ReadOperation>>;
 
   constructor(
     private readonly policy: Policy,
     private readonly identity: Identity,
-    private readonly graph: GraphReader,
+    private readonly graph: DocumentReader,
   ) {
     const grants = new Map<string, Set<ReadOperation>>();
     for (const role of assignedRoles(policy, identity) ?? []) {
@@ -183,8 +176,8 @@ export class SharePointReader {
         break;
       }
       // Reserve enough to verify a complete root twice.
-      if (this.graph.requestsLeft < 2 * MAX_RESOLVE_REQUESTS) {
-        limits.add("graph_budget");
+      if (this.graph.requestsLeft < 2 * this.graph.maxResolveRequests) {
+        limits.add(this.graph.budgetLimit);
         break;
       }
       const resource = this.policy.resources[alias];
@@ -232,8 +225,8 @@ export class SharePointReader {
         );
         break;
       }
-      if (this.graph.requestsLeft < 2 * MAX_RESOLVE_REQUESTS) {
-        limits.add("graph_budget");
+      if (this.graph.requestsLeft < 2 * this.graph.maxResolveRequests) {
+        limits.add(this.graph.budgetLimit);
         break;
       }
       const item = await this.resolveRoot(resource);
@@ -270,7 +263,7 @@ export class SharePointReader {
         matches.set(result.id, result);
       }
       if (
-        limits.has("graph_budget") ||
+        limits.has(this.graph.budgetLimit) ||
         limits.has("candidate_limit") ||
         limits.has("result_limit")
       )
@@ -317,13 +310,13 @@ export class SharePointReader {
     const visited = new Set(folders);
     const matches: Snapshot[] = [];
     // Reserve requests to recheck the root and every match before returning.
-    let reserve = recheckCost(root);
+    let reserve = this.graph.resolveCost(root.target.ancestors.length);
     scanFolders: for (const folder of folders) {
       if (
         this.graph.requestsLeft <
-        reserve + MAX_RESOLVE_REQUESTS + MAX_FOLDER_PAGES
+        reserve + this.graph.maxResolveRequests + this.graph.maxFolderPages
       ) {
-        scan.limits.add("graph_budget");
+        scan.limits.add(this.graph.budgetLimit);
         break;
       }
       // Recheck queued folders before fetching their children.
@@ -352,9 +345,11 @@ export class SharePointReader {
           if (visited.has(item_id)) continue;
           if (
             this.graph.requestsLeft <
-            reserve + 2 * MAX_RESOLVE_REQUESTS + MAX_FOLDER_PAGES
+            reserve +
+              2 * this.graph.maxResolveRequests +
+              this.graph.maxFolderPages
           ) {
-            scan.limits.add("graph_budget");
+            scan.limits.add(this.graph.budgetLimit);
             break scanFolders;
           }
           const candidate = await this.graph
@@ -372,7 +367,7 @@ export class SharePointReader {
             folders.push(item_id);
           if (match(candidate)) {
             matches.push(candidate);
-            reserve += recheckCost(candidate);
+            reserve += this.graph.resolveCost(candidate.target.ancestors.length);
           }
           if (matches.length >= resultLimit) {
             scan.limits.add("result_limit");
@@ -399,3 +394,5 @@ export class SharePointReader {
     return results;
   }
 }
+
+export { DocumentService as SharePointReader };

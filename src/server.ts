@@ -4,15 +4,13 @@ import {
   type Server,
   type ServerResponse,
 } from "node:http";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
-import type { Audit, Outcome, Tool } from "./audit.js";
+import type { Audit } from "./audit.js";
 import { authority, type AuthenticatedRequest, MCP_SCOPE } from "./auth.js";
-import { GraphLimitError, GraphReader } from "./graph.js";
-import { assignedRoles, isGraphId, type Policy } from "./policy.js";
-import { SharePointReader } from "./service.js";
+import { GraphReader } from "./graph.js";
+import type { Policy } from "./policy.js";
+import { createDocumentTools } from "./tools.js";
 
 interface ServerSettings {
   readonly policy: Policy;
@@ -33,180 +31,30 @@ const MAX_ACTIVE = 8;
 const MAX_BODY_BYTES = 16 * 1024;
 const deadlineMs = 20_000;
 
-const id = z.string().refine(isGraphId);
-const ref = z.strictObject({ drive_id: id, item_id: id });
-const query = z.string().trim().min(1).max(100);
-const scopedSearch = ref.extend({ query });
-const documentId = z
-  .string()
-  .max(1025)
-  .transform((value, context) => {
-    const [drive_id, item_id, extra] = value.split(".");
-    if (extra === undefined && isGraphId(drive_id) && isGraphId(item_id))
-      return { drive_id, item_id };
-    context.addIssue({ code: "custom", message: "Invalid document ID." });
-    return z.NEVER;
-  });
-const documentSummary = z.strictObject({
-  id: z.string(),
-  title: z.string(),
-  url: z.string(),
-});
-
 function toolsFor(
   settings: ServerSettings,
   dependencies: Dependencies,
   session: AuthenticatedRequest,
   signal: AbortSignal,
 ): McpServer {
-  const server = new McpServer({ name: "sharepoint-secure", version: "0.0.0" });
-  const annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    openWorldHint: false,
-  };
-
-  async function run(
-    tool: Tool,
-    operation: (reader: SharePointReader) => Promise<
-      object & {
-        complete?: boolean;
-        limits?: readonly string[];
-      }
-    >,
-  ): Promise<CallToolResult> {
-    let outcome: Outcome = "rejected";
-    try {
-      if (!assignedRoles(settings.policy, session.identity)?.length)
-        throw new Error("Unassigned user.");
-      signal.throwIfAborted();
-      const token = await dependencies.exchange(session.assertion, signal);
-      signal.throwIfAborted();
-      const graph = new GraphReader(
+  return createDocumentTools(
+    settings.policy,
+    session.identity,
+    async (operationSignal) => {
+      const token = await dependencies.exchange(
+        session.assertion,
+        operationSignal,
+      );
+      return new GraphReader(
         token,
         settings.downloadHosts,
-        signal,
+        operationSignal,
         dependencies.fetcher,
       );
-      const result = await operation(
-        new SharePointReader(settings.policy, session.identity, graph),
-      );
-      signal.throwIfAborted();
-      const { complete, limits, ...compatiblePayload } = result;
-      outcome = complete === false ? "partial" : "success";
-      const payload = tool === "search" ? compatiblePayload : result;
-      return {
-        content: [{ type: "text", text: JSON.stringify(payload) }],
-        structuredContent: payload,
-        ...(tool === "search"
-          ? { _meta: { "sharepointSecure/scan": { complete, limits } } }
-          : {}),
-      };
-    } catch (error) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text:
-              error instanceof GraphLimitError
-                ? "SharePoint scan limit reached before results could be verified."
-                : "SharePoint operation unavailable or denied.",
-          },
-        ],
-      };
-    } finally {
-      try {
-        dependencies.audit(tool, outcome);
-      } catch {
-        // A logging failure must not change authorization or disclose sink errors.
-      }
-    }
-  }
-
-  server.registerTool(
-    "list_resource_roots",
-    {
-      description:
-        "Find your configured SharePoint roots and their allowed operations without supplying Graph IDs.",
-      inputSchema: z.strictObject({}),
-      annotations,
     },
-    (): Promise<CallToolResult> =>
-      run("list_resource_roots", (reader) => reader.roots()),
+    dependencies.audit,
+    signal,
   );
-  server.registerTool(
-    "search",
-    {
-      description:
-        "Find readable TXT and CSV documents by filename substring across your authorized SharePoint search roots. Results are bounded. Check the scan metadata before treating an empty result as exhaustive.",
-      inputSchema: z.strictObject({ query }),
-      outputSchema: z.strictObject({ results: z.array(documentSummary) }),
-      annotations,
-    },
-    ({ query }): Promise<CallToolResult> =>
-      run("search", (reader) => reader.search(query)),
-  );
-  server.registerTool(
-    "fetch",
-    {
-      description:
-        "Fetch the full text of an authorized SharePoint document using its search result ID.",
-      inputSchema: z.strictObject({ id: documentId }),
-      outputSchema: documentSummary.extend({ text: z.string() }),
-      annotations,
-    },
-    ({ id }): Promise<CallToolResult> =>
-      run("fetch", (reader) => reader.fetch(id)),
-  );
-  server.registerTool(
-    "get_metadata",
-    {
-      description:
-        "Get metadata for an authorized SharePoint item by drive and item ID.",
-      inputSchema: ref,
-      annotations,
-    },
-    (input): Promise<CallToolResult> =>
-      run("get_metadata", async (reader) => ({
-        item: await reader.getMetadata(input),
-      })),
-  );
-  server.registerTool(
-    "read_file",
-    {
-      description: "Read a small authorized UTF-8 TXT or CSV file.",
-      inputSchema: ref,
-      annotations,
-    },
-    (input): Promise<CallToolResult> =>
-      run("read_file", async (reader) => ({
-        text: (await reader.fetch(input)).text,
-      })),
-  );
-  server.registerTool(
-    "list_files",
-    {
-      description:
-        "List authorized immediate children of a SharePoint folder, as a bounded sample.",
-      inputSchema: ref,
-      annotations,
-    },
-    (input): Promise<CallToolResult> =>
-      run("list_files", (reader) => reader.discover(input, "list")),
-  );
-  server.registerTool(
-    "search_files",
-    {
-      description:
-        "Search authorized filenames within a SharePoint folder using a bounded substring scan.",
-      inputSchema: scopedSearch,
-      annotations,
-    },
-    ({ query, ...input }): Promise<CallToolResult> =>
-      run("search_files", (reader) => reader.discover(input, "search", query)),
-  );
-  return server;
 }
 
 function reply(response: ServerResponse, status: number, body: object): void {
@@ -238,6 +86,8 @@ export function createMcpHttpServer(
   settings: ServerSettings,
   dependencies: Dependencies,
 ): Server {
+  if (settings.policy.provider === "google_drive")
+    throw new Error("Google policy cannot be served by the Microsoft endpoint.");
   let active = 0;
 
   async function handle(

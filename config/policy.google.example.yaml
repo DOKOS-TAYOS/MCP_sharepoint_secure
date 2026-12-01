@@ -1,0 +1,53 @@
+version: 2
+provider: google_drive
+default: deny
+account_id: "123456789012345678901"
+
+resources:
+  research:
+    drive_id: my-drive
+    item_id: example-research-folder
+    kind: folder
+    recursive: true
+  private_archive:
+    drive_id: my-drive
+    item_id: example-private-folder
+    kind: folder
+    recursive: true
+  shared_research:
+    drive_id: example-shared-drive
+    item_id: example-shared-drive
+    kind: folder
+    recursive: true
+
+restrictions:
+  resources:
+    deny: [private_archive]
+  sharing:
+    default: deny
+    exceptions: [shared_research]
+  names:
+    deny_glob: ["*password*", "*.pem"]
+  extensions:
+    allow: [txt, csv]
+  mime_types:
+    allow: [text/plain, text/csv, application/csv]
+
+roles:
+  researcher:
+    allow:
+      - resource: research
+        operations: [list, search, get_metadata, read]
+        extensions: [txt, csv]
+        constraints:
+          max_file_bytes: 262144
+      - resource: shared_research
+        operations: [list, search, get_metadata, read]
+        extensions: [txt, csv]
+        constraints:
+          max_file_bytes: 262144
+
+assignments:
+  users:
+    "123456789012345678901": [researcher]
+  groups: {}

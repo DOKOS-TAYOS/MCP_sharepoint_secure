@@ -2,7 +2,20 @@ import type { DriveItem } from "@microsoft/microsoft-graph-types";
 import { z } from "zod";
 import { GRAPH_ORIGIN } from "./auth.js";
 import { boundedBytes } from "./http-body.js";
-import { isGraphId, type Target } from "./policy.js";
+import { isGraphId } from "./policy.js";
+import {
+  type DocumentReader,
+  type ItemRef,
+  ProviderError as GraphError,
+  ProviderLimitError as GraphLimitError,
+  type Snapshot,
+} from "./provider.js";
+
+export {
+  ProviderError as GraphError,
+  ProviderLimitError as GraphLimitError,
+} from "./provider.js";
+export type { ItemRef, Snapshot } from "./provider.js";
 
 const id = z.string().refine(isGraphId);
 const facet = z.record(z.string(), z.unknown()).nullable().optional();
@@ -27,30 +40,6 @@ const pageSchema = z.object({
   value: z.array(z.object({ id })).max(64),
   "@odata.nextLink": z.string().max(8192).optional(),
 });
-
-export interface ItemRef {
-  readonly drive_id: string;
-  readonly item_id: string;
-}
-
-export interface Snapshot {
-  readonly target: Target;
-  readonly version: string | null;
-  readonly url: string;
-  readonly stamp: string;
-}
-
-export class GraphError extends Error {
-  constructor(readonly unavailable = false) {
-    super("Graph request rejected.");
-  }
-}
-
-export class GraphLimitError extends Error {
-  constructor(readonly limit: "graph_budget" | "page_limit") {
-    super("Graph scan limit reached.");
-  }
-}
 
 function itemUrl(
   ref: ItemRef,
@@ -87,7 +76,15 @@ function stamp(item: GraphItem): readonly unknown[] {
   ];
 }
 
-export class GraphReader {
+export class GraphReader implements DocumentReader {
+  readonly maxResolveRequests = MAX_RESOLVE_REQUESTS;
+  readonly maxFolderPages = MAX_FOLDER_PAGES;
+  readonly budgetLimit = "graph_budget" as const;
+
+  resolveCost(depth: number): number {
+    return depth === 0 ? 1 : depth + 2;
+  }
+
   private remaining = MAX_GRAPH_REQUESTS;
 
   constructor(

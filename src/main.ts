@@ -17,6 +17,8 @@ function required(name: string): string {
 
 function start(): void {
   const policy = loadPolicy(required("POLICY_FILE"));
+  if (policy.provider === "google_drive")
+    throw new Error("Use the local Google Drive entry point.");
   const publicUrl = new URL(required("PUBLIC_MCP_URL"));
   if (
     publicUrl.protocol !== "https:" ||
