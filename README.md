@@ -36,6 +36,17 @@ Follow the [administrator setup and Docker deployment](docs/CONFIGURATION.md#dep
 
 The [Google Drive setup](docs/GOOGLE_DRIVE.md) describes the separate single-account stdio entry point, read-only OAuth login and version 2 policy. It calls Google's official remote Drive MCP, not the Drive REST API. It is not a remote multi-user Google deployment and has not been validated with a live account.
 
+## Custom operations and administration
+
+Enable selected built-in plugins and grant them to specific roles/resources. The [plugin guide](docs/PLUGINS.md) explains statistics, CSV validation and append previews (no actual write), and how to add a trusted TypeScript operation. Use the complete [plugin policy example](config/policy.plugins.example.yaml).
+
+```sh
+npm run guard -- plugins config/policy.plugins.example.yaml
+npm run guard -- doctor config/policy.plugins.example.yaml
+```
+
+These commands inspect local configuration only. Native permissions require the provider-specific live verification steps.
+
 ## Design
 
 The single-process service uses the official MCP SDK, individual Entra identity, one policy engine, a bounded Graph adapter and minimal audit events. Administrators manage policy in a local file.

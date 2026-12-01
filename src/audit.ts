@@ -1,4 +1,7 @@
+import type { PluginName } from "./plugin-catalog.js";
+
 export type Tool =
+  | PluginName
   | "list_resource_roots"
   | "list_files"
   | "search_files"

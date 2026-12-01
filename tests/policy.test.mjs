@@ -194,3 +194,42 @@ test("glob matches repeated stars and Unicode code points", () => {
   assert.equal(evaluate({ names: { allow_glob: ["**test?.txt"] } }, request).allowed, true);
   assert.equal(evaluate({ names: { allow_glob: ["*test??.txt"] } }, request).allowed, false);
 });
+
+test("plugin permission requires explicit enablement, read and matching operation grant", () => {
+  const config = structuredClone(raw);
+  config.plugins = ["text_statistics"];
+  const request = { ...example, operation: "text_statistics" };
+  assert.equal(authorize(parsePolicy(config), request).allowed, false);
+  config.roles.reviewer.allow[0].operations.push("text_statistics");
+  assert.equal(authorize(parsePolicy(config), request).allowed, true);
+  config.roles.reviewer.allow[0].operations = ["text_statistics"];
+  assert.equal(authorize(parsePolicy(config), request).allowed, false);
+  config.roles.reviewer.allow[0].operations.push("read");
+  delete config.plugins;
+  assert.equal(authorize(parsePolicy(config), request).allowed, false);
+});
+test("plugin configuration rejects unknown names, duplicates and incompatible grants", () => {
+  for (const plugins of [["unknown"], ["text_statistics", "text_statistics"], [], null]) {
+    assert.throws(() => parsePolicy({ ...raw, plugins }));
+  }
+  const config = structuredClone(raw);
+  config.plugins = ["validate_csv"];
+  config.roles.reviewer.allow[0].operations.push("validate_csv");
+  assert.throws(() => parsePolicy(config));
+  config.roles.reviewer.allow[0].extensions = ["csv"];
+  config.roles.reviewer.allow[0].constraints.columns = ["date"];
+  assert.doesNotThrow(() => parsePolicy(config));
+});
+test("CSV preview is restricted to exact files and validated row counts", () => {
+  const config = structuredClone(raw);
+  config.plugins = ["preview_append_csv"];
+  config.roles.researcher.allow[0].operations.push("preview_append_csv", "read");
+  const parsed = parsePolicy(config);
+  const request = { ...append, operation: "preview_append_csv" };
+  assert.equal(authorize(parsed, request).allowed, true);
+  assert.equal(authorize(parsed, { ...request, row_count: 101 }).allowed, false);
+  assert.equal(authorize(parsed, { ...request, row_count: undefined }).allowed, false);
+  assert.equal(authorize(parsed, { ...request, target: { ...request.target, item_id: "another" } }).allowed, false);
+  config.roles.researcher.allow[0].resource = "reports";
+  assert.throws(() => parsePolicy(config));
+});

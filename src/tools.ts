@@ -12,6 +12,7 @@ import {
   type DocumentReader,
   ProviderLimitError as GraphLimitError,
 } from "./provider.js";
+import { pluginDescriptor } from "./plugins.js";
 import { DocumentService } from "./service.js";
 
 const id = z.string().refine(isGraphId);
@@ -193,5 +194,21 @@ export function createDocumentTools(
     ({ query, ...input }): Promise<CallToolResult> =>
       run("search_files", (reader) => reader.discover(input, "search", query)),
   );
+  // Registration is an administrator opt-in; authorization is per invocation.
+  const roles = assignedRoles(policy, identity) ?? [];
+  for (const name of policy.plugins ?? []) {
+    if (!roles.some((role) => policy.roles[role]?.some((rule) => rule.operations.includes(name)))) continue;
+    const plugin = pluginDescriptor(name);
+    server.registerTool(
+      name,
+      {
+        description: plugin.description,
+        inputSchema: ref.extend({ parameters: plugin.parameters }),
+        annotations,
+      },
+      ({ parameters, ...input }): Promise<CallToolResult> =>
+        run(name, (reader) => reader.executePlugin(input, name, parameters)),
+    );
+  }
   return server;
 }

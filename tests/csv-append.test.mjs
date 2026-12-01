@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "csv-parse/sync";
-import { appendCsv, CsvAppendError } from "../dist/csv-append.js";
+import { appendCsv, CsvAppendError, inspectCsv } from "../dist/csv-append.js";
 
 const limits = {
   columns: ["name", "note"],
@@ -150,4 +150,12 @@ test("append measures encoded bytes including escapes and rejects excess rows", 
     () => appendCsv(source, rows, { ...limits, max_rows_per_call: 1001 }),
     /Invalid CSV limits/,
   );
+});
+
+test("CSV inspection uses the same strict validation and counts data records", () => {
+  const source = bytes('\uFEFFname,note\r\na,"two\nlines"\r\n');
+  const result = inspectCsv(source, limits.columns, source.length);
+  assert.equal(result.data_rows, 1);
+  assert.equal(inspectCsv(bytes("name,note"), limits.columns, 9).data_rows, 0);
+  assert.throws(() => inspectCsv(bytes("name,note\nx,=1"), limits.columns, 256), CsvAppendError);
 });

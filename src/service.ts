@@ -5,6 +5,8 @@ import {
   ProviderLimitError as GraphLimitError,
   type Snapshot,
 } from "./provider.js";
+import { type PluginName } from "./plugin-catalog.js";
+import { pluginDescriptor } from "./plugins.js";
 import {
   assignedRoles,
   authorize,
@@ -15,7 +17,7 @@ import {
   type Target,
 } from "./policy.js";
 
-export type ReadOperation = Exclude<Operation, "append_csv">;
+export type ReadOperation = Exclude<Operation, "append_csv" | PluginName>;
 type Discovery = "list" | "search";
 type DiscoveryItem = Pick<Target, "drive_id" | "item_id" | "kind" | "name">;
 type Metadata = DiscoveryItem & Pick<Target, "size_bytes">;
@@ -146,22 +148,56 @@ export class DocumentService {
     };
   }
 
-  async fetch(ref: ItemRef): Promise<Document & { text: string }> {
-    const item = await this.resolve(ref, "read");
+  private async readSnapshot(
+    item: Snapshot,
+  ): Promise<{ bytes: Uint8Array; text: string }> {
     const size = item.target.size_bytes;
     if (size === undefined || !this.readable(item)) throw new GraphError(true);
 
     const check = async (): Promise<void> => {
       if (!(await this.unchanged(item))) throw new GraphError(true);
     };
-    const bytes = await this.graph.content(ref, size, check);
+    const bytes = await this.graph.content(item.target, size, check);
     if (bytes.byteLength !== size) throw new GraphError(true);
     await check();
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     // biome-ignore lint/suspicious/noControlCharactersInRegex: Reject binary controls while keeping newline, CR and tab.
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text))
       throw new GraphError(true);
+    return { bytes, text };
+  }
+
+  async fetch(ref: ItemRef): Promise<Document & { text: string }> {
+    const item = await this.resolve(ref, "read");
+    const { text } = await this.readSnapshot(item);
     return { ...document(item), text };
+  }
+
+  async executePlugin(
+    ref: ItemRef,
+    name: PluginName,
+    input: unknown,
+  ): Promise<Readonly<Record<string, number | boolean>>> {
+    if (!this.policy.plugins?.includes(name)) throw new GraphError(true);
+    const plugin = pluginDescriptor(name);
+    const parameters = plugin.parameters.parse(input);
+    const item = await this.resolve(ref, "read");
+    const decision = authorize(this.policy, {
+      identity: this.identity,
+      target: item.target,
+      operation: name,
+      ...(parameters.rows ? { row_count: parameters.rows.length } : {}),
+    });
+    if (!decision.allowed || !decision.constraints.max_file_bytes)
+      throw new GraphError(true);
+    const { bytes, text } = await this.readSnapshot(item);
+    return plugin.execute(bytes, text, parameters, {
+      ...decision.constraints,
+      max_file_bytes: Math.min(
+        decision.constraints.max_file_bytes,
+        MAX_READ_BYTES,
+      ),
+    });
   }
 
   async roots(): Promise<ScanStatus & { roots: Root[] }> {

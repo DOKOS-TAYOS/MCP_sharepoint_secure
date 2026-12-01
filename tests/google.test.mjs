@@ -503,3 +503,15 @@ test("Google client rejects wrong JSON-RPC correlation and oversized responses",
     );
   }
 });
+
+test("Google sharing exception cannot bypass an unknown ancestor", async () => {
+  const { service, calls } = fixture({
+    restrictions: { sharing: { default: "deny", exceptions: ["research"] } },
+    files: (files) => {
+      files.report.sharedWithMeTime = "2026-01-01T00:00:00Z";
+    },
+    permissions: (id) => (id === "research" ? [] : undefined),
+  });
+  await assert.rejects(() => service.fetch(ref));
+  assert.ok(!calls.some(({ name }) => name === "download_file_content"));
+});

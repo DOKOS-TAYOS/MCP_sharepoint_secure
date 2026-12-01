@@ -62,3 +62,24 @@ test("validate Google policy example", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Google Drive/);
 });
+
+test("validate and inspect the plugin policy example", () => {
+  const path = "config/policy.plugins.example.yaml";
+  assert.equal(run("validate", path).status, 0);
+  const result = run("plugins", path);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.native_permissions_verified, false);
+  assert.equal(output.plugins.length, 3);
+  assert.ok(output.plugins.every(plugin => plugin.enabled && plugin.configured_rules === 1 && !plugin.writes));
+});
+test("doctor reports offline status without credentials or resource IDs", () => {
+  const result = run("doctor", "config/policy.google.example.yaml");
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.provider, "google_drive");
+  assert.equal(output.native_permissions_verified, false);
+  assert.equal(output.provider_writes_enabled, false);
+  assert.equal(output.configuration_valid, true);
+  assert.ok(output.warnings.some(warning => warning.includes("local single-account")));
+});

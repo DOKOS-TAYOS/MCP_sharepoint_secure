@@ -3,6 +3,8 @@ import type { Constraints, Policy, Provider, Resource, Rule } from "./policy.js"
 import { isFilterName, isMimeType, MAX_FILTER_VALUES } from "./restrictions.js";
 import type { NameSelection, Restrictions, Selection } from "./restrictions.js";
 
+import { isPluginName } from "./plugin-catalog.js";
+
 type Obj = Record<string, unknown>;
 
 export class PolicyConfigError extends Error {}
@@ -68,13 +70,18 @@ function rule(value: unknown, path: string, resources: Policy["resources"]): Rul
   const extensions = x.extensions === undefined ? undefined : list(x.extensions, `${path}.extensions`, isExtension);
   const limits = constraints(x.constraints, `${path}.constraints`);
   const read = operations.includes("read");
-  const append = operations.includes("append_csv");
-  if ((read || append) && (!extensions || limits.max_file_bytes === undefined)) fail(path, "content operations require extensions and max_file_bytes");
-  if (!read && !append && limits.max_file_bytes !== undefined) fail(path, "max_file_bytes requires a content operation");
+  const append = operations.includes("append_csv") || operations.includes("preview_append_csv");
+  const validate = operations.includes("validate_csv");
+  const plugin = operations.some(isPluginName);
+  if ((read || append || plugin) && (!extensions || limits.max_file_bytes === undefined)) fail(path, "content operations require extensions and max_file_bytes");
+  if (!read && !append && !plugin && limits.max_file_bytes !== undefined) fail(path, "max_file_bytes requires a content operation");
   if (append && (target.kind !== "file" || extensions?.length !== 1 || extensions[0] !== "csv" || !limits.columns || limits.max_rows_per_call === undefined)) {
     fail(path, "append_csv requires an exact file, csv extension, columns and max_rows_per_call");
   }
-  if (!append && (limits.columns !== undefined || limits.max_rows_per_call !== undefined)) fail(path, "CSV constraints require append_csv");
+  if (validate && (!extensions || extensions.length !== 1 || extensions[0] !== "csv" || !limits.columns)) fail(path, "validate_csv requires csv extension and columns");
+  if (operations.includes("text_statistics") && extensions?.some(ext => ext !== "txt" && ext !== "csv")) fail(path, "text_statistics supports only txt and csv");
+  if (!append && limits.max_rows_per_call !== undefined) fail(path, "row limit requires append or preview");
+  if (!append && !validate && limits.columns !== undefined) fail(path, "columns require a CSV operation");
   return Object.freeze({ resource: x.resource, operations, ...(extensions ? { extensions } : {}), constraints: limits });
 }
 
@@ -129,7 +136,7 @@ function restrictions(value: unknown, resources: Policy["resources"], validId: (
 
 /** Strict, dependency-free validation of parsed configuration data; never pass raw YAML here. */
 export function parsePolicy(value: unknown): Policy {
-  const v = object(value, "policy", ["version", "default", "resources", "roles", "assignments"], ["tenant_id", "account_id", "provider", "restrictions"]);
+  const v = object(value, "policy", ["version", "default", "resources", "roles", "assignments"], ["tenant_id", "account_id", "provider", "restrictions", "plugins"]);
   if (v.default !== "deny") return fail("policy.default", "expected deny");
   let provider: Provider;
   let tenant: string;
@@ -143,6 +150,7 @@ export function parsePolicy(value: unknown): Policy {
     return fail("policy", "expected a version 1 Microsoft tenant or version 2 Google account policy");
   }
   const x = v;
+  const plugins = Object.hasOwn(x, "plugins") ? list(x.plugins, "policy.plugins", isPluginName) : undefined;
   const validId = provider === "google_drive" ? (id: unknown): id is string => isGoogleId(id) && id !== "root" : isGraphId;
   const resources = dictionary(x.resources, "policy.resources", isAlias, (entry, path) => resource(entry, path, validId));
   const roles = dictionary(x.roles, "policy.roles", isAlias, (entry, path): readonly Rule[] => {
@@ -164,6 +172,7 @@ export function parsePolicy(value: unknown): Policy {
     version: provider === "google_drive" ? 2 : 1, default: "deny", tenant_id: tenant, resources, roles,
     ...(provider === "google_drive" ? { provider } : {}),
     ...(Object.hasOwn(x, "restrictions") ? { restrictions: restrictions(x.restrictions, resources, validId) } : {}),
+    ...(plugins ? { plugins } : {}),
     assignments: Object.freeze({ users, groups }),
   });
 }

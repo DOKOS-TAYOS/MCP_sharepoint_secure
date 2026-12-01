@@ -18,20 +18,26 @@ Version 1 remains the Microsoft policy. The local Google pilot uses a [version 2
 
 A resource is identified by the `(drive_id, item_id)` pair, not by a client-provided path. A file cannot be recursive. A folder defaults to nonrecursive (only that folder itself). With `recursive: true`, an item in the same drive is eligible only if its current verified ancestor IDs include the configured folder. A grant to an exact item ID follows that item within the same drive; administrators must decide whether that behavior is appropriate before deployment. Aliases use lowercase letters, digits, underscores and hyphens and start with a letter. Graph IDs use a conservative URL-safe alphabet in this initial version; verify it against actual identifiers before integration.
 
+Optional `plugins` enables explicitly named installed operations. See [custom operations](PLUGINS.md) for per-role grants and examples.
+
 ## Rule fields
 
 | Field                           | Meaning                                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `resource`                      | Existing resource alias.                                                                                                                      |
-| `operations`                    | Nonempty list: `list`, `search`, `get_metadata`, `read`, `append_csv`. No operation implies another.                                          |
+| `operations`                    | Nonempty list of core operations or installed plugin names. No grant implies another.                                          |
 | `extensions`                    | Optional lowercase suffix allowlist for file metadata/list/search; mandatory for content operations. Folder names are not extension-filtered. |
-| `constraints.max_file_bytes`    | Mandatory for `read` and `append_csv`. Range is 1 byte to 10 MiB. The offline append module also applies this cap to the final byte size.     |
-| `constraints.max_rows_per_call` | Mandatory for `append_csv`; 1 to 1000.                                                                                                        |
-| `constraints.columns`           | Mandatory for `append_csv`; nonempty unique ordered column names.                                                                             |
+| `constraints.max_file_bytes`    | Mandatory for content operations, including plugins. Range is 1 byte to 10 MiB; runtime reads and plugin processing are also capped at 256 KiB.     |
+| `constraints.max_rows_per_call` | Mandatory for `append_csv` and `preview_append_csv`; 1 to 1000.                                                                                                        |
+| `constraints.columns`           | Mandatory for CSV append, preview and validation; nonempty unique ordered column names.                                                                             |
 
 An append rule must target an exact file and have `extensions: ["csv"]`. The policy core checks the row count supplied by trusted server code and returns the rule's column and size constraints. The separate offline module validates CSV bytes and rows. SharePoint writes are disabled. The last filename suffix is checked case-insensitively, and content validation is a separate step.
 
 Roles are additive. Each operation must satisfy one complete rule; constraints are never combined across rules. Matching roles are evaluated in sorted alias order and rules in configuration order. The first matching rule supplies downstream constraints; if later content validation fails, the operation must fail rather than relax constraints automatically. Omitting an identity assignment grants nothing. Unresolved group membership (`null`) contributes no group grants but preserves valid direct user assignments. Invalid group facts invalidate the identity.
+
+## Administrator diagnostics
+
+After building, use `npm run guard -- doctor POLICY` to validate configuration and report provider, resource/role counts, enabled plugins, disabled writes and known setup limitations without printing account or resource identifiers. Use `npm run guard -- plugins POLICY` to list installed plugins, whether enabled and the number of configured grants. Both commands are offline, not live permission checks. `permissions` reports the configured grants and enabled plugins for a simulated identity. For a live Google diagnostic use the separate [local pilot check](GOOGLE_DRIVE.md#2-configure-allowed-resources).
 
 ## Global restrictions (optional)
 

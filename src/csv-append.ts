@@ -41,26 +41,18 @@ function validateCell(cell: unknown): asserts cell is string {
     reject("CSV cells may not start with a spreadsheet formula trigger.");
 }
 
-/** Build complete replacement bytes in memory. The supplied bytes are kept verbatim. */
-export function appendCsv(
+/** Validate a complete CSV with the same checks used before append. */
+export function inspectCsv(
   existing: Uint8Array,
-  rows: readonly (readonly string[])[],
-  limits: AppendLimits,
-): Buffer {
-  const {
-    columns,
-    max_file_bytes: maxBytes,
-    max_rows_per_call: maxRows,
-  } = limits;
+  columns: readonly string[],
+  maxBytes: number,
+): { source: string; data_rows: number } {
   if (
     !validLimit(maxBytes, MAX_FILE_BYTES) ||
-    !validLimit(maxRows, MAX_ROWS_PER_CALL)
+    existing.byteLength === 0 ||
+    existing.byteLength > maxBytes
   )
-    reject("Invalid CSV limits.");
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > maxRows)
-    reject("CSV append row limit exceeded.");
-  if (existing.byteLength === 0 || existing.byteLength >= maxBytes)
-    reject("Existing CSV size is outside append limits.");
+    reject("CSV size is outside validation limits.");
   if (
     !Array.isArray(columns) ||
     columns.length === 0 ||
@@ -81,6 +73,7 @@ export function appendCsv(
 
   let source: string;
   let headerSeen = false;
+  let records = 0;
   try {
     source = new TextDecoder("utf-8", { fatal: true }).decode(existing);
     parse(source, {
@@ -95,6 +88,7 @@ export function appendCsv(
             reject("CSV header does not match the column schema.");
         }
         headerSeen = true;
+        records++;
         return null;
       },
     });
@@ -103,6 +97,31 @@ export function appendCsv(
     reject("Existing CSV is malformed or is not valid UTF-8.");
   }
   if (!headerSeen) reject("CSV header is required.");
+
+  return { source, data_rows: records - 1 };
+}
+
+/** Build complete replacement bytes in memory. The supplied bytes are kept verbatim. */
+export function appendCsv(
+  existing: Uint8Array,
+  rows: readonly (readonly string[])[],
+  limits: AppendLimits,
+): Buffer {
+  const {
+    columns,
+    max_file_bytes: maxBytes,
+    max_rows_per_call: maxRows,
+  } = limits;
+  if (
+    !validLimit(maxBytes, MAX_FILE_BYTES) ||
+    !validLimit(maxRows, MAX_ROWS_PER_CALL)
+  )
+    reject("Invalid CSV limits.");
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > maxRows)
+    reject("CSV append row limit exceeded.");
+  if (existing.byteLength === 0 || existing.byteLength >= maxBytes)
+    reject("Existing CSV size is outside append limits.");
+  const { source } = inspectCsv(existing, columns, maxBytes);
 
   // Headers cannot contain line breaks, so the first break is a record delimiter.
   const newline = /\r\n|\n|\r/.exec(source)?.[0] ?? "\r\n";

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in trusted plugin registry with separately authorized text statistics, CSV validation and offline CSV append preview. Add administrator plugin inventory and offline diagnostics, a complete example and an extension guide. Tighten Google sharing classification when ancestor evidence is incomplete.
+
 - Extract the common provider reader and read-only MCP tool registration. Add a single-account Google Drive local pilot using the official stateless Drive MCP, read-only OAuth/PKCE, verified ancestry and conservative sharing classification. Live Google verification and remote multi-user authentication remain pending.
 
 - Add optional provider-neutral resource, drive, name/glob, extension, MIME and sharing restrictions. Existing policies are unchanged; sharing requires verified evidence and is not yet supported by the Microsoft adapter.

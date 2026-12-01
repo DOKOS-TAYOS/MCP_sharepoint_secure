@@ -32,7 +32,7 @@ Use the Google subject printed by login, not an email address. Under assignments
 
 - For items within the authenticated user's My Drive hierarchy use drive_id: my-drive and a canonical item ID. Folder IDs can be obtained from a Drive folder URL; the root ID is printed by login. Never use the alias root as an item ID in the policy.
 - For a shared drive use its actual ID as drive_id; the top folder uses the same item_id. Mark the resource as a folder with recursive: true if you intend to cover all descendants. The adapter verifies the shared drive with get_shared_drive_metadata and verifies each item's ancestry.
-- Set restrictions.sharing.default to deny to exclude shared resources unless an explicit resource alias is in exceptions. A known private resource requires owner-only permissions and private visibility on every ancestor; a shared drive or a known shared ancestor classifies the item as shared. If sharing is unknown and a sharing rule is configured, access is denied even when an exception exists. With default: allow, exceptions instead blacklist known shared resources.
+- Set restrictions.sharing.default to deny to exclude shared resources unless an explicit resource alias is in exceptions. A known private resource requires owner-only permissions and private visibility on every ancestor; a shared drive or a known shared ancestor classifies the item as shared only when the rest of the chain is also classified. If sharing is unknown and a sharing rule is configured, access is denied even when an exception exists. With default: allow, exceptions instead blacklist known shared resources.
 - Shared-with-me files or folders outside the user's verified My Drive/shared-drive hierarchy are denied when complete ancestry cannot be established. This is deliberately stricter than native Drive sharing. No shortcut dereferencing or project traversal is implemented.
 - Global filters in [CONFIGURATION.md](CONFIGURATION.md#global-restrictions-optional) apply to all roles. Use explicit denies for entire subtrees and filename globs for secrets. All permits are intersections with provider access. Native Docs, Sheets and binary document content are not read in this pilot; only small UTF-8 TXT/CSV files with supported MIME and known byte size are read.
 
@@ -70,7 +70,7 @@ Example client configuration (the exact configuration location depends on the cl
 }
 ```
 
-The server exposes list_resource_roots, list_files, search_files, get_metadata, read_file, search and fetch. It does not expose the upstream tools directly. Stdout is reserved for MCP; minimal audit events go to stderr. AUDIT_MODE may be all, problems or off. Only an OS-trusted local process should launch this service; do not expose its stdio or credential through an unauthenticated bridge.
+The server exposes list_resource_roots, list_files, search_files, get_metadata, read_file, search and fetch, plus explicitly authorized [read-only plugins](PLUGINS.md). It does not expose the upstream tools directly. Stdout is reserved for MCP; minimal audit events go to stderr. AUDIT_MODE may be all, problems or off. Only an OS-trusted local process should launch this service; do not expose its stdio or credential through an unauthenticated bridge.
 
 ChatGPT and other remote clients require a separate downstream OAuth flow binding each user to their own upstream Google grant. This is not implemented. Do not send a Google access token to a remote AI client as a substitute.
 

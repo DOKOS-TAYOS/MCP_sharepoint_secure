@@ -262,11 +262,11 @@ export class GoogleDriveReader implements DocumentReader {
       JSON.stringify(stamp(item, sharing[0]))
     )
       throw new ProviderError(true);
-    const aggregate = sharing.includes("shared")
-      ? "shared"
-      : sharing.every((value) => value === "private")
-        ? "private"
-        : undefined;
+    const aggregate = sharing.some((value) => value === undefined)
+      ? undefined
+      : sharing.includes("shared")
+        ? "shared"
+        : "private";
     const size =
       item.fileSize === undefined ? undefined : Number(item.fileSize);
     if (size !== undefined && !Number.isSafeInteger(size))

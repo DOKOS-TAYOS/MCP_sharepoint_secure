@@ -1,8 +1,9 @@
+import { isPluginName, PLUGIN_NAMES, type PluginName } from "./plugin-catalog.js";
 import { restrictionReason } from "./restrictions.js";
 import type { RestrictionFacts, RestrictionReason, Restrictions } from "./restrictions.js";
 
 /** Offline authorization core. Only server-verified facts may reach this API in production. */
-export const OPERATIONS = Object.freeze(["list", "search", "get_metadata", "read", "append_csv"] as const);
+export const OPERATIONS = Object.freeze(["list", "search", "get_metadata", "read", "append_csv", ...PLUGIN_NAMES] as const);
 export type Operation = (typeof OPERATIONS)[number];
 export type Kind = "file" | "folder";
 export type Provider = "microsoft" | "google_drive";
@@ -30,6 +31,7 @@ export interface Policy {
   readonly default: "deny";
   readonly tenant_id: string;
   readonly restrictions?: Restrictions;
+  readonly plugins?: readonly PluginName[];
   readonly resources: Readonly<Record<string, Resource>>;
   readonly roles: Readonly<Record<string, readonly Rule[]>>;
   readonly assignments: {
@@ -136,12 +138,14 @@ function matches(rule: Rule, resource: Resource, request: Request): boolean {
   if (!rule.operations.includes(operation) || !inScope(resource, target)) return false;
   const ext = target.kind === "file" ? extension(target.name) : undefined;
   if (target.kind === "file" && rule.extensions && (ext === undefined || !rule.extensions.includes(ext))) return false;
-  if (operation === "read" || operation === "append_csv") {
+  if (operation === "read" || operation === "append_csv" || isPluginName(operation)) {
     if (target.kind !== "file" || ext === undefined || !rule.extensions?.includes(ext)
       || !validSize(target.size_bytes) || rule.constraints.max_file_bytes === undefined
       || target.size_bytes > Math.min(rule.constraints.max_file_bytes, MAX_FILE_BYTES)) return false;
   }
-  if (operation === "append_csv") {
+  if (operation === "validate_csv" && (ext !== "csv" || !rule.constraints.columns)) return false;
+  if (operation === "text_statistics" && ext !== "txt" && ext !== "csv") return false;
+  if (operation === "append_csv" || operation === "preview_append_csv") {
     return resource.kind === "file" && resource.item_id === target.item_id && ext === "csv"
       && rule.constraints.columns !== undefined && rule.constraints.max_rows_per_call !== undefined
       && validSize(request.row_count) && request.row_count > 0
@@ -167,11 +171,13 @@ export function authorize(policy: Policy, request: Request): Decision {
   if (roles === null) return { allowed: false, reason: "invalid_identity" };
   if (!validTarget(request.target, policy)) return { allowed: false, reason: "invalid_target" };
   if (!isOperation(request.operation)) return { allowed: false, reason: "invalid_operation" };
+  if (isPluginName(request.operation) && !policy.plugins?.includes(request.operation)) return { allowed: false, reason: "no_matching_rule" };
   const restricted = restrictionReason(policy.restrictions, request.target, extension(request.target.name), (alias: string): boolean => {
     const resource = policy.resources[alias];
     return resource !== undefined && inScope(resource, request.target);
   });
   if (restricted) return { allowed: false, reason: restricted };
+  if (isPluginName(request.operation) && !authorize(policy, { identity: request.identity, target: request.target, operation: "read" }).allowed) return { allowed: false, reason: "no_matching_rule" };
   // Deterministic role order regardless of identity provider ordering.
   for (const role of roles) {
     const rules = policy.roles[role] ?? [];

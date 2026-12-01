@@ -970,3 +970,125 @@ test("global MIME restrictions require verified metadata", async (context) => {
     denied,
   );
 });
+
+test("plugins are absent by default and only registered for assigned plugin grants", async (context) => {
+  const { connect } = await fixture(context);
+  const client = await connect();
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  assert.ok(!names.includes("text_statistics"));
+});
+
+test("authorized statistics plugin uses read boundary and emits minimal audit", async (context) => {
+  const config = structuredClone(policyConfig);
+  config.plugins = ["text_statistics"];
+  config.roles.one.allow[0].operations.push("text_statistics");
+  const { connect, calls, audits } = await fixture(context, {
+    policy: parsePolicy(config),
+  });
+  const client = await connect();
+  const tools = (await client.listTools()).tools;
+  assert.ok(tools.some((tool) => tool.name === "text_statistics" && tool.annotations.readOnlyHint));
+  const result = await client.callTool({
+    name: "text_statistics",
+    arguments: { ...allowed, parameters: {} },
+  });
+  assert.deepEqual(result.structuredContent, {
+    bytes: originalText.length,
+    code_points: originalText.length,
+    lines: 1,
+  });
+  assert.deepEqual(
+    await client.callTool({
+      name: "text_statistics",
+      arguments: { ...allowed, item_id: "moved", parameters: {} },
+    }),
+    denied,
+  );
+  assert.equal(calls.filter(({ url }) => url.pathname.endsWith("/content")).length, 1);
+  assert.deepEqual(audits.slice(-2), [
+    { tool: "text_statistics", outcome: "success" },
+    { tool: "text_statistics", outcome: "rejected" },
+  ]);
+  const second = await connect("second");
+  assert.ok(!(await second.listTools()).tools.some((tool) => tool.name === "text_statistics"));
+});
+
+test("plugin grant cannot bypass read or global restrictions", async (context) => {
+  const config = structuredClone(policyConfig);
+  config.plugins = ["text_statistics"];
+  config.roles.one.allow[0].operations = ["text_statistics"];
+  const { connect, calls } = await fixture(context, {
+    policy: parsePolicy(config),
+  });
+  const client = await connect();
+  assert.deepEqual(
+    await client.callTool({
+      name: "text_statistics",
+      arguments: { ...allowed, parameters: {} },
+    }),
+    denied,
+  );
+  assert.ok(!calls.some(({ url }) => url.pathname.endsWith("/content")));
+});
+
+test("CSV plugin validates and previews without performing writes", async (context) => {
+  const source = "name,note\r\nalpha,beta\r\n";
+  const config = structuredClone(policyConfig);
+  config.plugins = ["validate_csv", "preview_append_csv"];
+  config.resources.results = {
+    drive_id: firstDrive,
+    item_id: "csv",
+    kind: "file",
+  };
+  config.roles.one.allow.push({
+    resource: "results",
+    operations: ["validate_csv", "preview_append_csv"],
+    extensions: ["csv"],
+    constraints: {
+      columns: ["name", "note"],
+      max_file_bytes: 256,
+      max_rows_per_call: 1,
+    },
+  });
+  const { connect, calls } = await fixture(context, {
+    policy: parsePolicy(config),
+    items: (items) => {
+      items.csv.size = Buffer.byteLength(source);
+    },
+    content: () => new Response(source),
+  });
+  const client = await connect();
+  const csv = { drive_id: firstDrive, item_id: "csv" };
+  const validation = await client.callTool({
+    name: "validate_csv",
+    arguments: { ...csv, parameters: {} },
+  });
+  assert.deepEqual(validation.structuredContent, { valid: true, data_rows: 1 });
+  const preview = await client.callTool({
+    name: "preview_append_csv",
+    arguments: { ...csv, parameters: { rows: [["café", "new"]] } },
+  });
+  assert.deepEqual(preview.structuredContent, {
+    written: false,
+    rows_to_append: 1,
+    original_bytes: Buffer.byteLength(source),
+    resulting_bytes: Buffer.byteLength(source + '"café","new"\r\n'),
+  });
+  const count = calls.filter(({ url }) => url.pathname.endsWith("/content")).length;
+  assert.deepEqual(
+    await client.callTool({
+      name: "preview_append_csv",
+      arguments: { ...csv, parameters: { rows: [["a", "b"], ["c", "d"]] } },
+    }),
+    denied,
+  );
+  assert.equal(calls.filter(({ url }) => url.pathname.endsWith("/content")).length, count);
+  assert.deepEqual(
+    await client.callTool({
+      name: "preview_append_csv",
+      arguments: { ...csv, parameters: { rows: [["a", "=1+1"]] } },
+    }),
+    denied,
+  );
+  assert.ok(calls.every(({ method }) => method === "GET"));
+});
