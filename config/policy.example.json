@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "default": "deny",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "resources": {
+    "reports": { "drive_id": "drive-demo", "item_id": "reports-id", "kind": "folder", "recursive": true },
+    "experiments": { "drive_id": "drive-demo", "item_id": "results-id", "kind": "file" }
+  },
+  "roles": {
+    "reviewer": { "allow": [{ "resource": "reports", "operations": ["list", "search", "get_metadata", "read"], "extensions": ["txt", "csv"], "constraints": { "max_file_bytes": 1048576 } }] },
+    "researcher": { "allow": [{ "resource": "experiments", "operations": ["append_csv"], "extensions": ["csv"], "constraints": { "max_file_bytes": 1048576, "max_rows_per_call": 100, "columns": ["date", "experiment", "result"] } }] }
+  },
+  "assignments": {
+    "users": { "22222222-2222-2222-2222-222222222222": ["reviewer"] },
+    "groups": { "33333333-3333-3333-3333-333333333333": ["researcher"] }
+  }
+}

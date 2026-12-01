@@ -1,0 +1,100 @@
+import { MAX_FILE_BYTES, MAX_ROWS_PER_CALL, isAlias, isExtension, isGraphId, isGuid, isKind, isOperation } from "./policy.js";
+import type { Constraints, Policy, Resource, Rule } from "./policy.js";
+
+type Obj = Record<string, unknown>;
+
+export class PolicyConfigError extends Error {}
+
+function fail(path: string, message: string): never {
+  throw new PolicyConfigError(`${path}: ${message}`);
+}
+function object(value: unknown, path: string, required: readonly string[], optional: readonly string[] = []): Obj {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return fail(path, "expected object");
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return fail(path, "expected plain object");
+  const result = value as Obj;
+  for (const key of Object.keys(result)) if (![...required, ...optional].includes(key)) fail(path, "unknown field");
+  for (const key of required) if (!Object.hasOwn(result, key)) fail(`${path}.${key}`, "required field");
+  return result;
+}
+function dictionary<T>(value: unknown, path: string, validKey: (key: unknown) => key is string, parse: (value: unknown, path: string) => T): Readonly<Record<string, T>> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return fail(path, "expected mapping");
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return fail(path, "expected plain mapping");
+  const result: Record<string, T> = Object.create(null) as Record<string, T>;
+  for (const [key, entry] of Object.entries(value)) {
+    if (!validKey(key)) fail(path, "invalid mapping key");
+    result[key] = parse(entry, `${path}.${key}`);
+  }
+  return Object.freeze(result);
+}
+function list<T>(value: unknown, path: string, valid: (item: unknown) => item is T): readonly T[] {
+  if (!Array.isArray(value) || value.length === 0 || !Array.from(value).every(valid)) return fail(path, "expected nonempty list of valid values");
+  if (new Set(value).size !== value.length) fail(path, "duplicate values");
+  return Object.freeze([...value] as T[]);
+}
+function integer(value: unknown, path: string, maximum: number): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > maximum) return fail(path, `expected integer between 1 and ${maximum}`);
+  return value;
+}
+function column(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\u0000-\u001f\u007f]/u.test(value);
+}
+function resource(value: unknown, path: string): Resource {
+  const x = object(value, path, ["drive_id", "item_id", "kind"], ["recursive"]);
+  if (!isGraphId(x.drive_id) || !isGraphId(x.item_id)) return fail(path, "invalid Graph identifier");
+  if (!isKind(x.kind)) return fail(`${path}.kind`, "expected file or folder");
+  if (x.recursive !== undefined && typeof x.recursive !== "boolean") return fail(`${path}.recursive`, "expected boolean");
+  if (x.kind === "file" && x.recursive === true) return fail(path, "file cannot be recursive");
+  return Object.freeze({ drive_id: x.drive_id, item_id: x.item_id, kind: x.kind, recursive: x.recursive === true });
+}
+function constraints(value: unknown, path: string): Constraints {
+  if (value === undefined) return Object.freeze({});
+  const x = object(value, path, [], ["max_file_bytes", "max_rows_per_call", "columns"]);
+  return Object.freeze({
+    ...(x.max_file_bytes !== undefined ? { max_file_bytes: integer(x.max_file_bytes, `${path}.max_file_bytes`, MAX_FILE_BYTES) } : {}),
+    ...(x.max_rows_per_call !== undefined ? { max_rows_per_call: integer(x.max_rows_per_call, `${path}.max_rows_per_call`, MAX_ROWS_PER_CALL) } : {}),
+    ...(x.columns !== undefined ? { columns: list(x.columns, `${path}.columns`, column) } : {}),
+  });
+}
+function rule(value: unknown, path: string, resources: Policy["resources"]): Rule {
+  const x = object(value, path, ["resource", "operations"], ["extensions", "constraints"]);
+  if (!isAlias(x.resource)) return fail(`${path}.resource`, "invalid resource alias");
+  const target = resources[x.resource];
+  if (!target) return fail(`${path}.resource`, "unknown resource alias");
+  const operations = list(x.operations, `${path}.operations`, isOperation);
+  const extensions = x.extensions === undefined ? undefined : list(x.extensions, `${path}.extensions`, isExtension);
+  const limits = constraints(x.constraints, `${path}.constraints`);
+  const read = operations.includes("read");
+  const append = operations.includes("append_csv");
+  if ((read || append) && (!extensions || limits.max_file_bytes === undefined)) fail(path, "content operations require extensions and max_file_bytes");
+  if (!read && !append && limits.max_file_bytes !== undefined) fail(path, "max_file_bytes requires a content operation");
+  if (append && (target.kind !== "file" || extensions?.length !== 1 || extensions[0] !== "csv" || !limits.columns || limits.max_rows_per_call === undefined)) {
+    fail(path, "append_csv requires an exact file, csv extension, columns and max_rows_per_call");
+  }
+  if (!append && (limits.columns !== undefined || limits.max_rows_per_call !== undefined)) fail(path, "CSV constraints require append_csv");
+  return Object.freeze({ resource: x.resource, operations, ...(extensions ? { extensions } : {}), constraints: limits });
+}
+
+/** Strict, dependency-free validation of parsed configuration data; never pass raw YAML here. */
+export function parsePolicy(value: unknown): Policy {
+  const x = object(value, "policy", ["version", "default", "tenant_id", "resources", "roles", "assignments"]);
+  if (x.version !== 1 || x.default !== "deny") return fail("policy", "expected version 1 and default deny");
+  if (!isGuid(x.tenant_id)) return fail("policy.tenant_id", "expected lowercase Entra tenant UUID");
+  const resources = dictionary(x.resources, "policy.resources", isAlias, resource);
+  const roles = dictionary(x.roles, "policy.roles", isAlias, (entry, path): readonly Rule[] => {
+    const r = object(entry, path, ["allow"]);
+    if (!Array.isArray(r.allow) || r.allow.length === 0 || Array.from(r.allow).some(item => item === undefined)) return fail(`${path}.allow`, "expected nonempty rule list");
+    return Object.freeze(r.allow.map((item, index): Rule => rule(item, `${path}.allow[${index}]`, resources)));
+  });
+  const a = object(x.assignments, "policy.assignments", ["users", "groups"]);
+  const parseRoles = (entry: unknown, path: string): readonly string[] => {
+    const names = list(entry, path, isAlias);
+    for (const name of names) if (!roles[name]) fail(path, "unknown role alias");
+    return names;
+  };
+  return Object.freeze({
+    version: 1, default: "deny", tenant_id: x.tenant_id, resources, roles,
+    assignments: Object.freeze({ users: dictionary(a.users, "policy.assignments.users", isGuid, parseRoles), groups: dictionary(a.groups, "policy.assignments.groups", isGuid, parseRoles) }),
+  });
+}

@@ -1,0 +1,24 @@
+{
+  "name": "mcp-sharepoint-secure",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Offline authorization core for a policy-driven SharePoint MCP server",
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test",
+    "guard": "node src/cli.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure.git"
+  }
+}
