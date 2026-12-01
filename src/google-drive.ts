@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GoogleMcpClient } from "./google-mcp.js";
+import type { GoogleMcpClient } from "./google-mcp.js";
 import { isGoogleId } from "./policy.js";
 import {
   type DocumentReader,
@@ -272,7 +272,7 @@ export class GoogleDriveReader implements DocumentReader {
     if (size !== undefined && !Number.isSafeInteger(size))
       throw new ProviderError(true);
     // Construct a canonical view link; never expose upstream URLs or resource keys.
-    const url = "https://drive.google.com/open?id=" + item.id;
+    const url = `https://drive.google.com/open?id=${item.id}`;
     return {
       target: {
         provider: "google_drive",
@@ -312,7 +312,7 @@ export class GoogleDriveReader implements DocumentReader {
     for (let page = 0; page < this.maxFolderPages; page++) {
       const result = pageSchema.parse(
         await this.client.call("search_files", {
-          query: "parentId = '" + ref.item_id + "' and trashed = false",
+          query: `parentId = '${ref.item_id}' and trashed = false`,
           pageSize: 16,
           excludeContentSnippets: true,
           ...(next ? { pageToken: next } : {}),

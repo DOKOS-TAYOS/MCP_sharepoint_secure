@@ -415,7 +415,7 @@ test("Google rejects download restrictions and native document types", async () 
 });
 
 test("Google rejects noncanonical base64 and mismatched response IDs", async () => {
-  for (const content of ["!!!!", Buffer.from(text).toString("base64") + "="]) {
+  for (const content of ["!!!!", `${Buffer.from(text).toString("base64")}=`]) {
     const { service } = fixture({
       override: (request) =>
         request.params.name === "download_file_content"
@@ -475,7 +475,7 @@ test("Google client accepts bounded SSE and text JSON responses", async () => {
           content: [{ type: "text", text: JSON.stringify({ id: "ok" }) }],
         },
       };
-      return new Response("data: " + JSON.stringify(result) + "\n\n", {
+      return new Response(`data: ${JSON.stringify(result)}\n\n`, {
         headers: { "Content-Type": "text/event-stream" },
       });
     },
@@ -488,8 +488,10 @@ test("Google client accepts bounded SSE and text JSON responses", async () => {
 test("Google client rejects wrong JSON-RPC correlation and oversized responses", async () => {
   for (const result of [
     () => response(999, { id: "ok" }),
-      headers: { "Content-Type": "application/json" },
-    }),
+    () =>
+      new Response("x".repeat(1024 * 1024 + 1), {
+        headers: { "Content-Type": "application/json" },
+      }),
   ]) {
     const client = new GoogleMcpClient(
       "fixture-token",

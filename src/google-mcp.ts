@@ -119,7 +119,7 @@ export class GoogleMcpClient {
       cache: "no-store",
       signal: this.signal,
       headers: {
-        Authorization: "Bearer " + this.token,
+        Authorization: `Bearer ${this.token}`,
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
         "MCP-Protocol-Version": protocol,

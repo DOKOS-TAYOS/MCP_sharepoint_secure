@@ -36,7 +36,7 @@ export async function googleAccount(
       redirect: "error",
       cache: "no-store",
       signal,
-      headers: { Authorization: "Bearer " + token },
+      headers: { Authorization: `Bearer ${token}` },
     },
   );
   if (response.status !== 200) {

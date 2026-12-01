@@ -90,13 +90,13 @@ async function authorizeInBrowser(
     server.close();
     throw new Error("Loopback listener unavailable.");
   }
-  redirectUri = "http://127.0.0.1:" + address.port + "/";
+  redirectUri = `http://127.0.0.1:${address.port}/`;
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: client.client_id,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: "openid email " + readScope,
+    scope: `openid email ${readScope}`,
     code_challenge: challenge,
     code_challenge_method: "S256",
     state,
@@ -179,8 +179,8 @@ async function exchange(
     account.email,
     false,
   );
-  console.error("Google account ID: " + account.sub);
-  console.error("My Drive root ID: " + (await reader.rootId()));
+  console.error(`Google account ID: ${account.sub}`);
+  console.error(`My Drive root ID: ${await reader.rootId()}`);
   return credential;
 }
 
@@ -190,7 +190,7 @@ try {
     throw new Error("Expected desktop client JSON and new credential path.");
   const client = clientSchema.parse(readConfig(clientPath)).installed;
   const credential = await exchange(client, await authorizeInBrowser(client));
-  writeFileSync(outputPath, JSON.stringify(credential) + "\n", {
+  writeFileSync(outputPath, `${JSON.stringify(credential)}\n`, {
     flag: "wx",
     mode: 0o600,
   });
