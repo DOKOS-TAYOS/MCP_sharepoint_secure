@@ -1,0 +1,43 @@
+version: 1
+default: deny
+tenant_id: "11111111-1111-1111-1111-111111111111"
+
+resources:
+  reports:
+    drive_id: "b!approved-library"
+    item_id: reports-folder
+    kind: folder
+    recursive: true
+  private_archive:
+    drive_id: "b!approved-library"
+    item_id: archive-folder
+    kind: folder
+    recursive: true
+
+restrictions:
+  resources:
+    deny: [private_archive]
+  drives:
+    allow: ["b!approved-library"]
+  names:
+    deny: [Credentials]
+    deny_glob: ["*password*", "*.pem"]
+  extensions:
+    allow: [txt, csv]
+    deny: [exe, pem]
+  mime_types:
+    deny: [application/x-msdownload]
+
+roles:
+  researcher:
+    allow:
+      - resource: reports
+        operations: [list, search, get_metadata, read]
+        extensions: [txt, csv]
+        constraints:
+          max_file_bytes: 1048576
+
+assignments:
+  users:
+    "22222222-2222-2222-2222-222222222222": [researcher]
+  groups: {}

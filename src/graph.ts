@@ -81,6 +81,7 @@ function stamp(item: GraphItem): readonly unknown[] {
     item.size,
     Boolean(item.folder),
     Boolean(item.root),
+    item.file?.mimeType,
     item.parentReference?.driveId,
     item.parentReference?.id,
   ];
@@ -217,6 +218,10 @@ export class GraphReader {
         kind: item.folder ? "folder" : "file",
         name: item.name,
         ancestors,
+        ancestor_names: chain.slice(1).map((entry) => entry.name),
+        ...(typeof item.file?.mimeType === "string"
+          ? { mime_type: item.file.mimeType }
+          : {}),
         external: false,
         ...(item.size != null ? { size_bytes: item.size } : {}),
       },

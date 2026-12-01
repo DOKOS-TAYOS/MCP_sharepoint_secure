@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional provider-neutral resource, drive, name/glob, extension, MIME and sharing restrictions. Existing policies are unchanged; sharing requires verified evidence and is not yet supported by the Microsoft adapter.
+
 - Discover authorized SharePoint roots without client-supplied IDs, and add OpenAI-compatible filename search and document fetch.
 - Report incomplete scans, reserve Graph requests for verification and add configurable minimal audit logging.
 - Recheck access before using signed download URLs and re-observe file metadata after walking ancestry.

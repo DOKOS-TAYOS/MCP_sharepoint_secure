@@ -1,3 +1,6 @@
+import { restrictionReason } from "./restrictions.js";
+import type { RestrictionFacts, RestrictionReason, Restrictions } from "./restrictions.js";
+
 /** Offline authorization core. Only server-verified facts may reach this API in production. */
 export const OPERATIONS = Object.freeze(["list", "search", "get_metadata", "read", "append_csv"] as const);
 export type Operation = (typeof OPERATIONS)[number];
@@ -24,6 +27,7 @@ export interface Policy {
   readonly version: 1;
   readonly default: "deny";
   readonly tenant_id: string;
+  readonly restrictions?: Restrictions;
   readonly resources: Readonly<Record<string, Resource>>;
   readonly roles: Readonly<Record<string, readonly Rule[]>>;
   readonly assignments: {
@@ -37,7 +41,7 @@ export interface Identity {
   /** Null means membership was not resolved; only direct user grants are considered. */
   readonly group_ids: readonly string[] | null;
 }
-export interface Target {
+export interface Target extends RestrictionFacts {
   readonly drive_id: string;
   readonly item_id: string;
   readonly kind: Kind;
@@ -55,7 +59,7 @@ export interface Request {
   readonly row_count?: number;
 }
 export type Decision =
-  | { readonly allowed: false; readonly reason: "invalid_request" | "invalid_identity" | "invalid_target" | "invalid_operation" | "no_matching_rule" }
+  | { readonly allowed: false; readonly reason: "invalid_request" | "invalid_identity" | "invalid_target" | "invalid_operation" | "no_matching_rule" | RestrictionReason }
   | { readonly allowed: true; readonly reason: "matching_rule"; readonly role: string; readonly rule_index: number; readonly constraints: Constraints };
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -148,6 +152,11 @@ export function authorize(policy: Policy, request: Request): Decision {
   if (roles === null) return { allowed: false, reason: "invalid_identity" };
   if (!validTarget(request.target)) return { allowed: false, reason: "invalid_target" };
   if (!isOperation(request.operation)) return { allowed: false, reason: "invalid_operation" };
+  const restricted = restrictionReason(policy.restrictions, request.target, extension(request.target.name), (alias: string): boolean => {
+    const resource = policy.resources[alias];
+    return resource !== undefined && inScope(resource, request.target);
+  });
+  if (restricted) return { allowed: false, reason: restricted };
   // Deterministic role order regardless of identity provider ordering.
   for (const role of roles) {
     const rules = policy.roles[role] ?? [];

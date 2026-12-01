@@ -31,6 +31,39 @@ An append rule must target an exact file and have `extensions: ["csv"]`. The pol
 
 Roles are additive. Each operation must satisfy one complete rule; constraints are never combined across rules. Matching roles are evaluated in sorted alias order and rules in configuration order. The first matching rule supplies downstream constraints; if later content validation fails, the operation must fail rather than relax constraints automatically. Omitting an identity assignment grants nothing. Unresolved group membership (`null`) contributes no group grants but preserves valid direct user assignments. Invalid group facts invalidate the identity.
 
+## Global restrictions (optional)
+
+See the complete fictional [restricted policy example](../config/policy.restricted.example.yaml).
+
+Existing version 1 policies remain valid without changes. Add a `restrictions` section to further constrain all roles and operations:
+
+```yaml
+restrictions:
+  resources:
+    deny: [private_archive]
+  drives:
+    allow: ["b!approved-library"]
+  names:
+    deny: ["Credentials"]
+    deny_glob: ["*password*", "*.pem"]
+  extensions:
+    allow: [txt, csv]
+    deny: [exe, pem]
+  mime_types:
+    deny: [application/x-msdownload]
+```
+
+All examples use fictional IDs. `private_archive` must be a defined resource alias (set `recursive: true` to exclude its entire subtree). No global allow filter grants access by itself; a complete role rule and native provider access are still required. Deny takes priority, and different filter categories are intersected.
+
+- `resources`: allow/deny lists of configured resource aliases, using their exact or recursive scope. A denied subtree remains denied even with another role or overlapping grant.
+- `drives`: allow/deny lists of exact drive/library IDs.
+- `names`: exact `allow`/`deny` and `allow_glob`/`deny_glob`. Name matching uses Unicode NFKC and lowercase. Only `*` (zero or more characters) and `?` (one Unicode code point) are special in globs. Exact and glob lists are alternatives within an allow or deny category. Denies apply to the item and all verified ancestor names. Allows apply to the item itself, including folders; include traversal folder names if using a name whitelist. Prefer resource whitelists for complete subtrees. Raw regex is deliberately rejected until a bounded engine is integrated.
+- `extensions`: exact lowercase suffix allow/deny, applied to files only. A file without an extension does not satisfy an extension allowlist.
+- `mime_types`: exact lowercase MIME allow/deny, applied to files only. Unknown or invalid MIME metadata denies access when this filter is present. Extension and MIME allowlists are conjunctive.
+- `sharing`: `default: deny` with optional `exceptions` allows only explicitly scoped shared resources; `default: allow` with exceptions denies those shared resources. Private resources still require ordinary grants. Sharing facts must cover the resource and its ancestry; unknown facts deny even with an exception. **The current Microsoft adapter does not establish sharing status.** Do not enable this restriction on a live Microsoft deployment unless intentional deny-all behavior is desired. The upcoming Google adapter must establish sharing status from verified provider evidence before this filter can permit access.
+
+Each filter list accepts 1–64 unique values, names/globs at most 255 characters, and all glob patterns together at most 2048 normalized characters. Omit unused lists; empty lists and unknown keys are rejected. The local `explain` simulator accepts `target.ancestor_names` (aligned with `ancestors`), `target.mime_type`, and `target.sharing` as hypothetical trusted facts. The service derives actual facts from its provider, never from MCP caller arguments. `permissions` reports global restrictions alongside configured grants.
+
 ## Administrator workflow
 
 1. Run `guard init` to create an empty configuration, or copy the example to a private file.

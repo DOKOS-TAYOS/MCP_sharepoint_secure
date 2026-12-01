@@ -56,6 +56,7 @@ function main(args) {
       return 2;
     }
     simulation({
+      ...(policy.restrictions ? { restrictions: policy.restrictions } : {}),
       configured_grants: roles.map((role) => ({
         role,
         rules: policy.roles[role],

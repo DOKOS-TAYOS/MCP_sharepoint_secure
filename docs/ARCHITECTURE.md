@@ -23,6 +23,12 @@ The service is a single process. An administrator supplies a policy file and dep
 
 The cost of resolving one item is linear in its ancestor depth, up to 24 ancestors. Discovery and searches return at most 20 results and indicate when a bound was reached. The [tool guide](CONFIGURATION.md#use-the-read-tools) describes the shared budgets and status fields.
 
+## Shared restrictions and provider expansion
+
+`src/restrictions.ts` implements provider-neutral additional restrictions over verified facts. The existing policy validator and authorization decision enforce them; there is no separate authorization path. The current Microsoft adapter supplies ancestor names and MIME metadata. Sharing remains unknown and therefore denied whenever a sharing restriction is configured. Name matching uses a bounded greedy glob algorithm, O(pattern length × name length) worst-case per pattern, with linear temporary memory and strict size/list/aggregate pattern bounds.
+
+Future Google support will map account and shared-drive identities, ancestry, verified sharing evidence and MIME metadata into the common policy boundary. Keep one deployable service per provider by default, with separate credential storage and no generic upstream MCP proxy. The Google adapter must use its official Drive MCP service, not a direct Drive REST API fallback. Native Google document formats and arbitrary regex require explicit validation and are not enabled in this phase.
+
 ## Offline CSV append
 
 `appendCsv(existing, rows, limits)` takes existing UTF-8 bytes, an array of ordered string rows, and mandatory `columns`, `max_file_bytes` and `max_rows_per_call` limits. It returns a new buffer or throws `CsvAppendError`. The caller must enforce policy separately.

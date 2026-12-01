@@ -115,3 +115,82 @@ test("empty policy denies by default", () => {
 });
 test("malformed request is denied", () => assert.equal(authorize(policy, null).allowed, false));
 test("sparse group membership is rejected", () => assert.equal(authorize(policy, { ...example, identity: { ...example.identity, group_ids: Array(1) } }).allowed, false));
+
+
+const restrictionRequest = {
+  ...example,
+  target: { ...example.target, ancestor_names: ["Reports"], mime_type: "text/plain", sharing: "private" },
+};
+const evaluate = (restrictions, request = restrictionRequest) =>
+  authorize(parsePolicy({ ...raw, restrictions }), request);
+
+for (const [name, restrictions, request, allowed, reason] of [
+  ["allow does not grant access", { drives: { allow: ["drive-demo"] } }, { ...restrictionRequest, identity: { ...example.identity, user_id: stranger } }, false, "no_matching_rule"],
+  ["resource allow", { resources: { allow: ["reports"] } }, restrictionRequest, true, "matching_rule"],
+  ["resource deny overrides allow", { resources: { allow: ["reports"], deny: ["reports"] } }, restrictionRequest, false, "restricted_resource"],
+  ["resource whitelist excludes other resources", { resources: { allow: ["experiments"] } }, restrictionRequest, false, "restricted_resource"],
+  ["drive allow", { drives: { allow: ["drive-demo"] } }, restrictionRequest, true, "matching_rule"],
+  ["drive deny", { drives: { deny: ["drive-demo"] } }, restrictionRequest, false, "restricted_resource"],
+  ["exact case-insensitive name deny", { names: { deny: ["SUMMARY.TXT"] } }, restrictionRequest, false, "restricted_name"],
+  ["glob deny", { names: { deny_glob: ["*mary.?xt"] } }, restrictionRequest, false, "restricted_name"],
+  ["glob metacharacters are literal except star and question", { names: { deny_glob: ["[a-z]*"] } }, restrictionRequest, true, "matching_rule"],
+  ["glob allow with exact alternative", { names: { allow: ["summary.txt"], allow_glob: ["*.csv"] } }, restrictionRequest, true, "matching_rule"],
+  ["glob allow excludes other files", { names: { allow_glob: ["*.csv"] } }, restrictionRequest, false, "restricted_name"],
+  ["deny beats name allow", { names: { allow_glob: ["*.txt"], deny_glob: ["*mary*"] } }, restrictionRequest, false, "restricted_name"],
+  ["ancestor deny", { names: { deny_glob: ["report*"] } }, restrictionRequest, false, "restricted_name"],
+  ["missing ancestry evidence", { names: { deny: ["secret"] } }, example, false, "unknown_resource_facts"],
+  ["incomplete ancestry evidence", { names: { deny: ["secret"] } }, { ...restrictionRequest, target: { ...restrictionRequest.target, ancestor_names: [] } }, false, "unknown_resource_facts"],
+  ["Unicode compatibility normalization", { names: { deny: ["ＳＵＭＭＡＲＹ.txt"] } }, restrictionRequest, false, "restricted_name"],
+  ["extension deny", { extensions: { deny: ["txt"] } }, restrictionRequest, false, "restricted_format"],
+  ["extension allow", { extensions: { allow: ["txt"] } }, restrictionRequest, true, "matching_rule"],
+  ["extension and MIME are conjunctive", { extensions: { allow: ["txt"] }, mime_types: { allow: ["text/csv"] } }, restrictionRequest, false, "restricted_format"],
+  ["MIME allow", { mime_types: { allow: ["text/plain"] } }, restrictionRequest, true, "matching_rule"],
+  ["missing MIME", { mime_types: { deny: ["text/csv"] } }, example, false, "unknown_resource_facts"],
+  ["private with sharing restriction", { sharing: { default: "deny" } }, restrictionRequest, true, "matching_rule"],
+  ["unknown sharing even with exception", { sharing: { default: "deny", exceptions: ["reports"] } }, example, false, "unknown_resource_facts"],
+  ["shared denied by default", { sharing: { default: "deny" } }, { ...restrictionRequest, target: { ...restrictionRequest.target, sharing: "shared" } }, false, "restricted_sharing"],
+  ["explicit shared exception", { sharing: { default: "deny", exceptions: ["reports"] } }, { ...restrictionRequest, target: { ...restrictionRequest.target, sharing: "shared" } }, true, "matching_rule"],
+  ["shared blacklist", { sharing: { default: "allow", exceptions: ["reports"] } }, { ...restrictionRequest, target: { ...restrictionRequest.target, sharing: "shared" } }, false, "restricted_sharing"],
+  ["sharing exception cannot override other deny", { sharing: { default: "deny", exceptions: ["reports"] }, extensions: { deny: ["txt"] } }, { ...restrictionRequest, target: { ...restrictionRequest.target, sharing: "shared" } }, false, "restricted_format"],
+]) {
+  test("restrictions: " + name, () => {
+    const result = evaluate(restrictions, request);
+    assert.equal(result.allowed, allowed);
+    assert.equal(result.reason, reason);
+  });
+}
+
+for (const [name, restrictions] of [
+  ["unknown field", { regex: ".*" }],
+  ["unsupported regex", { names: { deny_regex: ["(a+)+$"] } }],
+  ["empty whitelist", { names: { allow: [] } }],
+  ["empty nested filter", { extensions: {} }],
+  ["unknown alias", { resources: { deny: ["missing"] } }],
+  ["unknown sharing exception", { sharing: { default: "deny", exceptions: ["missing"] } }],
+  ["invalid MIME wildcard", { mime_types: { allow: ["text/*"] } }],
+  ["invalid sharing mode", { sharing: { default: true } }],
+  ["oversized name list", { names: { deny: Array.from({ length: 65 }, (_, i) => String(i)) } }],
+  ["oversized glob", { names: { deny_glob: ["*".repeat(256)] } }],
+  ["null filter", { drives: null }],
+]) {
+  test("restriction config rejects " + name, () => {
+    assert.throws(() => parsePolicy({ ...raw, restrictions }));
+  });
+}
+test("restriction configuration is immutable", () => {
+  const restrictions = { names: { deny_glob: ["*"] } };
+  const parsed = parsePolicy({ ...raw, restrictions });
+  restrictions.names.deny_glob[0] = "other";
+  assert.equal(authorize(parsed, restrictionRequest).allowed, false);
+  assert.throws(() => parsed.restrictions.names.deny_glob.push("other"), TypeError);
+});
+
+test("aggregate glob budget is enforced", () => {
+  const patterns = Array.from({ length: 10 }, (_, index) => String(index) + "a".repeat(220) + "*");
+  assert.throws(() => parsePolicy({ ...raw, restrictions: { names: { deny_glob: patterns } } }));
+});
+test("glob matches repeated stars and Unicode code points", () => {
+  const request = { ...restrictionRequest, target: { ...restrictionRequest.target, name: "test😀.txt" } };
+  assert.equal(evaluate({ names: { allow_glob: ["**test?.txt"] } }, request).allowed, true);
+  assert.equal(evaluate({ names: { allow_glob: ["*test??.txt"] } }, request).allowed, false);
+});

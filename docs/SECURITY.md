@@ -16,6 +16,10 @@ The adapter requests fresh reads and re-observes the leaf after walking its ance
 
 Discovery only probes configured roots selected from the caller's assigned read-only grants. Search verifies actual item facts with the caller's token and preserves stable IDs as identifiers. It checks read access independently before serving text. Citations use only a direct `webUrl` from verified item metadata on an approved HTTPS host. The server excludes credentials, query strings, fragments, SharePoint sharing or reserved paths, and links whose final segment differs from the verified filename. Signed download URLs stay server-side. Scan status gives coarse stop reasons. Timing and limits can still reveal workload conditions.
 
+## Global restriction boundary
+
+Optional global resource, drive, name, extension, MIME and sharing filters are additional denials at the same authorization boundary. A whitelist cannot grant permissions or bypass a deny rule. Ancestor name denials require complete, verified ancestry; the Microsoft adapter supplies those names and MIME metadata, and includes them in its stability checks. Sharing classification is not yet available from this adapter, so any configured sharing restriction fails closed. Globs use bounded greedy matching with an aggregate pattern-length budget rather than arbitrary regular expressions. MIME/extension matching alone does not establish content format. The existing read race remains a residual risk.
+
 ## Write gate
 
 `append_csv` remains a simulated policy operation. The deployed service exposes no mutation tools or Graph write routes. The offline module checks existing and new cells, including headers. It rejects formula prefixes such as `=`, `+`, `-`, `@`, leading tab or line-break characters, and common Unicode variants. Detection normalizes for comparison and looks past leading Unicode spaces, format characters and apostrophes. Quoting preserves text structure, and formula rejection is a separate check. This policy also rejects leading negative numbers and other literal text with those prefixes. [OWASP CSV Injection](https://github.com/OWASP/www-community/blob/master/pages/attacks/CSV_Injection.md)

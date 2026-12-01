@@ -1,5 +1,7 @@
 import { MAX_FILE_BYTES, MAX_ROWS_PER_CALL, isAlias, isExtension, isGraphId, isGuid, isKind, isOperation } from "./policy.js";
 import type { Constraints, Policy, Resource, Rule } from "./policy.js";
+import { isFilterName, isMimeType, MAX_FILTER_VALUES } from "./restrictions.js";
+import type { NameSelection, Restrictions, Selection } from "./restrictions.js";
 
 type Obj = Record<string, unknown>;
 
@@ -76,9 +78,58 @@ function rule(value: unknown, path: string, resources: Policy["resources"]): Rul
   return Object.freeze({ resource: x.resource, operations, ...(extensions ? { extensions } : {}), constraints: limits });
 }
 
+function filterList(value: unknown, path: string, valid: (item: unknown) => item is string): readonly string[] {
+  const values = list(value, path, valid);
+  if (values.length > MAX_FILTER_VALUES) fail(path, "too many filter values");
+  return values;
+}
+function selection(value: unknown, path: string, valid: (item: unknown) => item is string): Selection {
+  const x = object(value, path, [], ["allow", "deny"]);
+  if (Object.keys(x).length === 0) fail(path, "empty selection");
+  return Object.freeze({
+    ...(Object.hasOwn(x, "allow") ? { allow: filterList(x.allow, `${path}.allow`, valid) } : {}),
+    ...(Object.hasOwn(x, "deny") ? { deny: filterList(x.deny, `${path}.deny`, valid) } : {}),
+  });
+}
+function nameSelection(value: unknown, path: string): NameSelection {
+  const x = object(value, path, [], ["allow", "deny", "allow_glob", "deny_glob"]);
+  if (Object.keys(x).length === 0) fail(path, "empty name selection");
+  const allowGlob = Object.hasOwn(x, "allow_glob") ? filterList(x.allow_glob, `${path}.allow_glob`, isFilterName) : undefined;
+  const denyGlob = Object.hasOwn(x, "deny_glob") ? filterList(x.deny_glob, `${path}.deny_glob`, isFilterName) : undefined;
+  if ([...(allowGlob ?? []), ...(denyGlob ?? [])].reduce((total, pattern) => total + pattern.normalize("NFKC").toLowerCase().length, 0) > 2048) fail(path, "glob character budget exceeded");
+  return Object.freeze({
+    ...(Object.hasOwn(x, "allow") ? { allow: filterList(x.allow, `${path}.allow`, isFilterName) } : {}),
+    ...(Object.hasOwn(x, "deny") ? { deny: filterList(x.deny, `${path}.deny`, isFilterName) } : {}),
+    ...(allowGlob ? { allow_glob: allowGlob } : {}),
+    ...(denyGlob ? { deny_glob: denyGlob } : {}),
+  });
+}
+function restrictions(value: unknown, resources: Policy["resources"]): Restrictions {
+  const path = "policy.restrictions";
+  const x = object(value, path, [], ["resources", "drives", "names", "extensions", "mime_types", "sharing"]);
+  const resourceAlias = (item: unknown): item is string => isAlias(item) && Object.hasOwn(resources, item);
+  let sharing: Restrictions["sharing"];
+  if (Object.hasOwn(x, "sharing")) {
+    const s = object(x.sharing, `${path}.sharing`, ["default"], ["exceptions"]);
+    if (s.default !== "allow" && s.default !== "deny") fail(`${path}.sharing.default`, "expected allow or deny");
+    sharing = Object.freeze({
+      default: s.default,
+      ...(Object.hasOwn(s, "exceptions") ? { exceptions: filterList(s.exceptions, `${path}.sharing.exceptions`, resourceAlias) } : {}),
+    });
+  }
+  return Object.freeze({
+    ...(Object.hasOwn(x, "resources") ? { resources: selection(x.resources, `${path}.resources`, resourceAlias) } : {}),
+    ...(Object.hasOwn(x, "drives") ? { drives: selection(x.drives, `${path}.drives`, isGraphId) } : {}),
+    ...(Object.hasOwn(x, "names") ? { names: nameSelection(x.names, `${path}.names`) } : {}),
+    ...(Object.hasOwn(x, "extensions") ? { extensions: selection(x.extensions, `${path}.extensions`, isExtension) } : {}),
+    ...(Object.hasOwn(x, "mime_types") ? { mime_types: selection(x.mime_types, `${path}.mime_types`, isMimeType) } : {}),
+    ...(sharing ? { sharing } : {}),
+  });
+}
+
 /** Strict, dependency-free validation of parsed configuration data; never pass raw YAML here. */
 export function parsePolicy(value: unknown): Policy {
-  const x = object(value, "policy", ["version", "default", "tenant_id", "resources", "roles", "assignments"]);
+  const x = object(value, "policy", ["version", "default", "tenant_id", "resources", "roles", "assignments"], ["restrictions"]);
   if (x.version !== 1 || x.default !== "deny") return fail("policy", "expected version 1 and default deny");
   if (!isGuid(x.tenant_id)) return fail("policy.tenant_id", "expected lowercase Entra tenant UUID");
   const resources = dictionary(x.resources, "policy.resources", isAlias, resource);
@@ -95,6 +146,7 @@ export function parsePolicy(value: unknown): Policy {
   };
   return Object.freeze({
     version: 1, default: "deny", tenant_id: x.tenant_id, resources, roles,
+    ...(Object.hasOwn(x, "restrictions") ? { restrictions: restrictions(x.restrictions, resources) } : {}),
     assignments: Object.freeze({ users: dictionary(a.users, "policy.assignments.users", isGuid, parseRoles), groups: dictionary(a.groups, "policy.assignments.groups", isGuid, parseRoles) }),
   });
 }

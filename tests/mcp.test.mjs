@@ -922,3 +922,51 @@ test("search discards a previously matched item when its recheck detects a chang
     limits: ["source_changed"],
   });
 });
+
+test("global ancestor restrictions deny direct reads and search results", async (context) => {
+  const { connect, calls } = await fixture(context, {
+    policy: parsePolicy({
+      ...policyConfig,
+      restrictions: { names: { deny_glob: ["nest*"] } },
+    }),
+  });
+  const client = await connect();
+  assert.deepEqual(
+    await client.callTool({
+      name: "read_file",
+      arguments: { drive_id: firstDrive, item_id: "csv" },
+    }),
+    denied,
+  );
+  const results = await client.callTool({
+    name: "search",
+    arguments: { query: "Quarterly" },
+  });
+  assert.deepEqual(results.structuredContent, { results: [] });
+  assert.ok(!calls.some(({ url }) => url.pathname.endsWith("/content")));
+});
+
+test("global MIME restrictions require verified metadata", async (context) => {
+  const { connect } = await fixture(context, {
+    policy: parsePolicy({
+      ...policyConfig,
+      restrictions: { mime_types: { allow: ["text/plain"] } },
+    }),
+    items: (items) => {
+      items.allowed.file = { mimeType: "text/plain" };
+    },
+  });
+  const client = await connect();
+  const result = await client.callTool({
+    name: "read_file",
+    arguments: allowed,
+  });
+  assert.deepEqual(result.structuredContent, { text: originalText });
+  assert.deepEqual(
+    await client.callTool({
+      name: "read_file",
+      arguments: { drive_id: firstDrive, item_id: "csv" },
+    }),
+    denied,
+  );
+});
