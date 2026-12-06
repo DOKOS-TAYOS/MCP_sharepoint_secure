@@ -1,12 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { parsePolicy } from "./config.js";
-import {
-  assignedRoles,
-  authorize,
-  OPERATIONS,
-  type Policy,
-} from "./policy.js";
+import { assignedRoles, authorize, OPERATIONS, type Policy } from "./policy.js";
 import { parseConfigText } from "./yaml.js";
 
 const provider = z.enum(["microsoft", "google_drive"]);
@@ -45,8 +40,7 @@ function diagnostics(policy: Policy) {
   const warnings: string[] = [];
   if (!Object.keys(policy.resources).length)
     warnings.push("No configured resources.");
-  if (!Object.keys(policy.roles).length)
-    warnings.push("No configured roles.");
+  if (!Object.keys(policy.roles).length) warnings.push("No configured roles.");
   const assigned = new Set([
     ...Object.values(policy.assignments.users).flat(),
     ...Object.values(policy.assignments.groups).flat(),
@@ -78,7 +72,9 @@ export function compareDocuments(before: unknown, after: unknown): Change[] {
   function visit(a: unknown, b: unknown, path: string[]) {
     if (isDeepStrictEqual(a, b)) return;
     if (mapping(a) && mapping(b)) {
-      for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+      for (const key of [
+        ...new Set([...Object.keys(a), ...Object.keys(b)]),
+      ].sort()) {
         visit(
           Object.hasOwn(a, key) ? a[key] : undefined,
           Object.hasOwn(b, key) ? b[key] : undefined,

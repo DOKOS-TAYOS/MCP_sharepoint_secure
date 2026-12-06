@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parsePolicy } from "../dist/config.js";
 import { authorize } from "../dist/policy.js";
-import {
-  compareDocuments,
-  reviewStudioPolicy,
-} from "../dist/studio-review.js";
+import { compareDocuments, reviewStudioPolicy } from "../dist/studio-review.js";
 import { parseConfigText } from "../dist/yaml.js";
 
 const fixture = (name) =>

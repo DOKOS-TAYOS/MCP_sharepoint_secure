@@ -151,7 +151,12 @@ export function createStudioServer(): Server {
             : request.url === "/api/csv-semicolon"
               ? ";"
               : undefined;
-        void validate(request, response, delimiter, request.url === "/api/review");
+        void validate(
+          request,
+          response,
+          delimiter,
+          request.url === "/api/review",
+        );
         return;
       }
       if (request.method === "GET" && request.url === "/api/catalog") {

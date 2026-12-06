@@ -58,7 +58,8 @@ export function createReview(getBase) {
     );
     const { configured_grants, assignments, ...details } = result;
     output.textContent = JSON.stringify(details, null, 2);
-    status.textContent = "Offline analysis only. No native permissions verified.";
+    status.textContent =
+      "Offline analysis only. No native permissions verified.";
   }
 
   document.querySelector("#review-example").addEventListener("click", () => {
@@ -105,9 +106,12 @@ export function createReview(getBase) {
     const pending = generation;
     const file = baseline.files[0];
     try {
-      if (file && file.size > 256 * 1024) throw new Error("Baseline too large.");
+      if (file && file.size > 256 * 1024)
+        throw new Error("Baseline too large.");
       const prior = file
-        ? new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer())
+        ? new TextDecoder("utf-8", { fatal: true }).decode(
+            await file.arrayBuffer(),
+          )
         : undefined;
       if (pending !== generation || getBase() !== base) return;
       const response = await fetch("/api/review", {
