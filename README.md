@@ -47,6 +47,10 @@ npm run guard -- doctor config/policy.plugins.example.yaml
 
 These commands inspect local configuration only. Native permissions require the provider-specific live verification steps.
 
+## Configuration Studio (development preview)
+
+The optional [local policy editor](docs/CONFIGURATION_STUDIO.md) imports YAML/JSON and CSV additions, edits policies visually, reviews configured grants and simulated decisions, and exports validated JSON without modifying the running service. Run `npm run build` and `node dist/studio-main.js`, then open the printed loopback URL. See the [development plan](docs/CONFIGURATION_STUDIO_PLAN.md) for subsequent increments.
+
 ## Design
 
 The single-process service uses the official MCP SDK, individual Entra identity, one policy engine, a bounded Graph adapter and minimal audit events. Administrators manage policy in a local file.
