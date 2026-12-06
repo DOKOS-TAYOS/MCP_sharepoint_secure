@@ -115,9 +115,9 @@ export function createCloudReview(getBase) {
       // A failed attempt can still consume the server-side budget.
       try {
         const response = await fetch("/api/catalog");
-        if (!response.ok) throw new Error("Catalog unavailable.");
-        const catalog = await response.json();
-        remaining = catalog.cloud_remaining ?? 0;
+        remaining = response.ok
+          ? ((await response.json()).cloud_remaining ?? 0)
+          : 0;
       } catch {
         // Fail closed until the budget can be established on reload.
         remaining = 0;
