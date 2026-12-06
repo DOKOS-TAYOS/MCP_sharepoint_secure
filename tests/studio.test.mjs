@@ -54,10 +54,14 @@ test("Studio validates and exports policies without native access", async (t) =>
   // Fetch may replace a caller-supplied Host header. Use the HTTP client
   // to exercise the exact header received by the server.
   const wrongHost = await new Promise((resolve, reject) => {
-    const req = request(origin, { headers: { Host: "example.test" } }, (res) => {
-      res.resume();
-      resolve(res.statusCode);
-    });
+    const req = request(
+      origin,
+      { headers: { Host: "example.test" } },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      },
+    );
     req.on("error", reject);
     req.end();
   });

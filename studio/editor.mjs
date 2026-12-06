@@ -139,8 +139,14 @@ export function createEditor(root, catalog, onChange) {
     const google = policy.version === 2;
     const key = google ? "account_id" : "tenant_id";
     parent.append(
-      element("p", google ? "Google Drive (local pilot)" : "Microsoft SharePoint"),
-      element("p", "Default policy: deny. Enter a stable provider identity, not an email address."),
+      element(
+        "p",
+        google ? "Google Drive (local pilot)" : "Microsoft SharePoint",
+      ),
+      element(
+        "p",
+        "Default policy: deny. Enter a stable provider identity, not an email address.",
+      ),
     );
     field(parent, key, policy[key], (value) => {
       policy[key] = value;
@@ -150,7 +156,10 @@ export function createEditor(root, catalog, onChange) {
 
   function resources(parent) {
     parent.append(
-      element("p", "Resources use provider IDs, not paths. Recursive folders cover verified descendants."),
+      element(
+        "p",
+        "Resources use provider IDs, not paths. Recursive folders cover verified descendants.",
+      ),
     );
     for (const [alias, resource] of Object.entries(policy.resources)) {
       const card = group(parent, alias);
@@ -168,12 +177,20 @@ export function createEditor(root, catalog, onChange) {
           resource.kind = value;
           changed();
         },
-        [["file", "File"], ["folder", "Folder"]],
+        [
+          ["file", "File"],
+          ["folder", "Folder"],
+        ],
       );
-      check(card, "Include descendants (folders only)", resource.recursive === true, (value) => {
-        resource.recursive = value;
-        changed();
-      });
+      check(
+        card,
+        "Include descendants (folders only)",
+        resource.recursive === true,
+        (value) => {
+          resource.recursive = value;
+          changed();
+        },
+      );
       remove(card, policy.resources, alias);
     }
     addMapping(parent, policy.resources, "New resource alias", () => ({
@@ -193,13 +210,18 @@ export function createEditor(root, catalog, onChange) {
         rule.resource = value;
         changed();
       },
-      [["", "Select resource"], ...Object.keys(policy.resources).map((key) => [key, key])],
+      [
+        ["", "Select resource"],
+        ...Object.keys(policy.resources).map((key) => [key, key]),
+      ],
     );
     const operations = group(card, "Operations (each granted explicitly)");
     for (const operation of catalog.operations) {
       check(
         operations,
-        operation === "append_csv" ? "append_csv (runtime writes disabled)" : operation,
+        operation === "append_csv"
+          ? "append_csv (runtime writes disabled)"
+          : operation,
         rule.operations.includes(operation),
         (value) => {
           rule.operations = value
@@ -209,14 +231,23 @@ export function createEditor(root, catalog, onChange) {
         },
       );
     }
-    listField(card, "Extensions (one per line, no dot)", rule.extensions, (values) => {
-      optional(rule, "extensions", values);
-      changed();
-    });
+    listField(
+      card,
+      "Extensions (one per line, no dot)",
+      rule.extensions,
+      (values) => {
+        optional(rule, "extensions", values);
+        changed();
+      },
+    );
     const constraints = rule.constraints ?? {};
     const updateLimit = (key, value) => {
       optional(constraints, key, value);
-      optional(rule, "constraints", Object.keys(constraints).length ? constraints : undefined);
+      optional(
+        rule,
+        "constraints",
+        Object.keys(constraints).length ? constraints : undefined,
+      );
       changed();
     };
     for (const [key, label] of [
@@ -227,9 +258,14 @@ export function createEditor(root, catalog, onChange) {
         updateLimit(key, value === "" ? undefined : Number(value));
       });
     }
-    listField(card, "CSV columns (in order, one per line)", constraints.columns, (values) => {
-      updateLimit("columns", values);
-    });
+    listField(
+      card,
+      "CSV columns (in order, one per line)",
+      constraints.columns,
+      (values) => {
+        updateLimit("columns", values);
+      },
+    );
     card.append(
       button("Remove rule", () => {
         if (!window.confirm("Remove this rule?")) return;
@@ -241,7 +277,10 @@ export function createEditor(root, catalog, onChange) {
 
   function roles(parent) {
     parent.append(
-      element("p", "Each operation must match one complete rule. Roles are additive. Content operations require extension and size constraints."),
+      element(
+        "p",
+        "Each operation must match one complete rule. Roles are additive. Content operations require extension and size constraints.",
+      ),
     );
     for (const [alias, role] of Object.entries(policy.roles)) {
       const card = group(parent, alias);
@@ -260,7 +299,12 @@ export function createEditor(root, catalog, onChange) {
   }
 
   function assignments(parent) {
-    parent.append(element("p", "Assign existing roles to stable user or group identifiers. Google groups are not supported."));
+    parent.append(
+      element(
+        "p",
+        "Assign existing roles to stable user or group identifiers. Google groups are not supported.",
+      ),
+    );
     const available = element("details");
     available.append(
       element("summary", "Available role aliases"),
@@ -272,10 +316,15 @@ export function createEditor(root, catalog, onChange) {
       const mapping = policy.assignments[kind];
       for (const [id, assigned] of Object.entries(mapping)) {
         const entry = group(card, id);
-        listField(entry, "Assigned role aliases (one per line)", assigned, (values) => {
-          mapping[id] = values;
-          changed();
-        });
+        listField(
+          entry,
+          "Assigned role aliases (one per line)",
+          assigned,
+          (values) => {
+            mapping[id] = values;
+            changed();
+          },
+        );
         remove(entry, mapping, id);
       }
       if (!(policy.version === 2 && kind === "groups")) {
@@ -285,63 +334,132 @@ export function createEditor(root, catalog, onChange) {
   }
 
   function restrictions(parent) {
-    parent.append(element("p", "Global filters narrow all grants. Denials take priority; an allowlist alone never grants access."));
+    parent.append(
+      element(
+        "p",
+        "Global filters narrow all grants. Denials take priority; an allowlist alone never grants access.",
+      ),
+    );
     const restrictions = policy.restrictions ?? {};
     function update(key, value) {
       optional(restrictions, key, value);
-      optional(policy, "restrictions", Object.keys(restrictions).length ? restrictions : undefined);
+      optional(
+        policy,
+        "restrictions",
+        Object.keys(restrictions).length ? restrictions : undefined,
+      );
       changed();
     }
-    for (const key of ["resources", "drives", "names", "extensions", "mime_types"]) {
+    for (const key of [
+      "resources",
+      "drives",
+      "names",
+      "extensions",
+      "mime_types",
+    ]) {
       const card = group(parent, key);
       const selection = restrictions[key] ?? {};
-      const filters = key === "names" ? ["allow", "deny", "allow_glob", "deny_glob"] : ["allow", "deny"];
+      const filters =
+        key === "names"
+          ? ["allow", "deny", "allow_glob", "deny_glob"]
+          : ["allow", "deny"];
       for (const filter of filters) {
-        listField(card, `${filter} (one per line)`, selection[filter], (values) => {
-          optional(selection, filter, values);
-          update(key, Object.keys(selection).length ? selection : undefined);
-        });
+        listField(
+          card,
+          `${filter} (one per line)`,
+          selection[filter],
+          (values) => {
+            optional(selection, filter, values);
+            update(key, Object.keys(selection).length ? selection : undefined);
+          },
+        );
       }
     }
     const card = group(parent, "Sharing");
-    card.append(element("p", "Microsoft sharing facts are not verified; enabling this filter denies access. Google uses verified provider facts."));
+    card.append(
+      element(
+        "p",
+        "Microsoft sharing facts are not verified; enabling this filter denies access. Google uses verified provider facts.",
+      ),
+    );
     field(
       card,
       "Sharing default",
       restrictions.sharing?.default ?? "",
       (value) => {
-        update("sharing", value ? { ...restrictions.sharing, default: value } : undefined);
+        update(
+          "sharing",
+          value ? { ...restrictions.sharing, default: value } : undefined,
+        );
         render();
       },
-      [["", "Not configured"], ["deny", "Deny shared resources"], ["allow", "Allow shared resources (subject to grants)"]],
+      [
+        ["", "Not configured"],
+        ["deny", "Deny shared resources"],
+        ["allow", "Allow shared resources (subject to grants)"],
+      ],
     );
     if (restrictions.sharing) {
       const sharing = restrictions.sharing;
-      listField(card, "Exception resource aliases (one per line)", sharing.exceptions, (values) => {
-        optional(sharing, "exceptions", values);
-        update("sharing", sharing);
-      });
+      listField(
+        card,
+        "Exception resource aliases (one per line)",
+        sharing.exceptions,
+        (values) => {
+          optional(sharing, "exceptions", values);
+          update("sharing", sharing);
+        },
+      );
     }
   }
 
   function plugins(parent) {
-    parent.append(element("p", "Installed plugins are disabled by default. Each enabled plugin also needs its own role grant and a read grant."));
+    parent.append(
+      element(
+        "p",
+        "Installed plugins are disabled by default. Each enabled plugin also needs its own role grant and a read grant.",
+      ),
+    );
     for (const plugin of catalog.plugins) {
-      check(parent, `${plugin.name}: ${plugin.description}`, policy.plugins?.includes(plugin.name) ?? false, (value) => {
-        const current = policy.plugins ?? [];
-        optional(policy, "plugins", value ? [...current, plugin.name] : current.filter((name) => name !== plugin.name));
-        changed();
-      });
+      check(
+        parent,
+        `${plugin.name}: ${plugin.description}`,
+        policy.plugins?.includes(plugin.name) ?? false,
+        (value) => {
+          const current = policy.plugins ?? [];
+          optional(
+            policy,
+            "plugins",
+            value
+              ? [...current, plugin.name]
+              : current.filter((name) => name !== plugin.name),
+          );
+          changed();
+        },
+      );
     }
   }
 
-  const views = { Identity: identity, Resources: resources, Roles: roles, Assignments: assignments, Restrictions: restrictions, Plugins: plugins };
+  const views = {
+    Identity: identity,
+    Resources: resources,
+    Roles: roles,
+    Assignments: assignments,
+    Restrictions: restrictions,
+    Plugins: plugins,
+  };
   function render() {
     root.replaceChildren();
-    field(root, "Configuration section", section, (value) => {
-      section = value;
-      render();
-    }, sections.map((name) => [name, name]));
+    field(
+      root,
+      "Configuration section",
+      section,
+      (value) => {
+        section = value;
+        render();
+      },
+      sections.map((name) => [name, name]),
+    );
     const panel = group(root, section);
     views[section](panel);
   }
