@@ -1,6 +1,7 @@
 import { createCsvImport } from "./csv.mjs";
 import { createEditor } from "./editor.mjs";
 import { createReview } from "./review.mjs";
+import { createTemplates } from "./templates.mjs";
 
 const draft = document.querySelector("#draft");
 const status = document.querySelector("#status");
@@ -150,6 +151,7 @@ download.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+createTemplates();
 starter(false);
 try {
   const response = await fetch("/api/catalog");

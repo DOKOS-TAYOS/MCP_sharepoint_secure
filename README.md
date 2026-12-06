@@ -49,7 +49,7 @@ These commands inspect local configuration only. Native permissions require the 
 
 ## Configuration Studio (development preview)
 
-The optional [local policy editor](docs/CONFIGURATION_STUDIO.md) imports YAML/JSON, validates drafts with the existing policy engine and exports validated JSON without modifying the running service. Run `npm run build` and `node dist/studio-main.js`, then open the printed loopback URL. See the [development plan](docs/CONFIGURATION_STUDIO_PLAN.md) for subsequent increments.
+The optional [local policy editor](docs/CONFIGURATION_STUDIO.md) imports YAML/JSON and CSV additions, edits policies visually, reviews configured grants and simulated decisions, and exports validated JSON without modifying the running service. Run `npm run build` and `node dist/studio-main.js`, then open the printed loopback URL. See the [development plan](docs/CONFIGURATION_STUDIO_PLAN.md) for subsequent increments.
 
 ## Design
 

@@ -26,7 +26,7 @@ The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include deployment automation or AI. No real tenant acceptance is implied.
+[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include automatic deployment or integrated AI. No real tenant acceptance is implied.
 
 ## Maintenance
 
@@ -82,3 +82,20 @@ reports changed values with paths, before and after, ignoring mapping order
 but retaining list order. It is not a proof of permission equivalence or
 expansion. The combined review request is limited to 256 KiB, so very large
 policies must be compared separately outside the Studio.
+
+## Deployment templates and external assistants
+
+The template panel exports a fictional SharePoint Docker environment file,
+a local Google Drive stdio client configuration or a portable external
+assistant review guide. Templates never interpolate the current policy.
+Replace placeholders on the deployment machine, keep real settings and
+credentials outside version control, and follow the provider guides:
+
+- [Microsoft deployment and live checks](CONFIGURATION.md#deploy-a-pilot).
+- [Google Drive local pilot](GOOGLE_DRIVE.md).
+
+The Studio does not ingest secret values, run deployment commands, register
+applications or configure a client. Use the external assistant guide only
+with synthetic or explicitly anonymized policies. Review returned proposals
+locally, validate them and compare them to the previous policy before any
+deployment. A template is not proof of client compatibility.

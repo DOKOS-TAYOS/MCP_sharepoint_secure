@@ -106,6 +106,7 @@ export function createStudioServer(): Server {
     ["/editor.mjs", ["text/javascript; charset=utf-8", "editor.mjs"]],
     ["/csv.mjs", ["text/javascript; charset=utf-8", "csv.mjs"]],
     ["/review.mjs", ["text/javascript; charset=utf-8", "review.mjs"]],
+    ["/templates.mjs", ["text/javascript; charset=utf-8", "templates.mjs"]],
     ["/csv-import.mjs", ["text/javascript; charset=utf-8", "csv-import.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);

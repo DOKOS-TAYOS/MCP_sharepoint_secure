@@ -174,3 +174,13 @@ summary {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#templates {
+  margin-top: 1rem;
+}
+#template-output {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
