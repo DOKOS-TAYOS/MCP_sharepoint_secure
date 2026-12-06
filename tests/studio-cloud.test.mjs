@@ -19,8 +19,15 @@ test("synthetic policies preserve valid structure and remove custom identifiers"
     const synthetic = syntheticPolicy(original);
     assert.doesNotThrow(() => parsePolicy(synthetic));
     assert.deepEqual(syntheticPolicy(synthetic), synthetic);
-    assert.equal(Object.keys(synthetic.resources).length, Object.keys(original.resources).length);
-    assert.ok(Object.keys(synthetic.resources).every((key) => /^resource_\d+$/.test(key)));
+    assert.equal(
+      Object.keys(synthetic.resources).length,
+      Object.keys(original.resources).length,
+    );
+    assert.ok(
+      Object.keys(synthetic.resources).every((key) =>
+        /^resource_\d+$/.test(key),
+      ),
+    );
   }
 });
 
@@ -48,19 +55,22 @@ test("cloud adapter is opt-in, accepts synthetic data only and counts attempts",
       assert.deepEqual(JSON.parse(body.input).current_policy, synthetic);
       return Response.json({
         status: "completed",
-        output: [{
-          type: "message",
-          status: "completed",
-          role: "assistant",
-          content: [{ type: "output_text", text: JSON.stringify(synthetic) }],
-        }],
+        output: [
+          {
+            type: "message",
+            status: "completed",
+            role: "assistant",
+            content: [{ type: "output_text", text: JSON.stringify(synthetic) }],
+          },
+        ],
       });
     },
   );
-  const request = (policy) => JSON.stringify({
-    policy: JSON.stringify(policy),
-    instruction: "No changes.",
-  });
+  const request = (policy) =>
+    JSON.stringify({
+      policy: JSON.stringify(policy),
+      instruction: "No changes.",
+    });
   await assert.rejects(assistant.ask(request(base)));
   assert.equal(calls, 0);
   assert.equal(assistant.remaining(), 1);

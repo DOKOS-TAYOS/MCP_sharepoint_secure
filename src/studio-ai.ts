@@ -125,10 +125,7 @@ export function validateProposal(original: unknown, proposal: string) {
   JSON.parse(proposal);
   const candidate = parseConfigText(proposal);
   const next = parsePolicy(candidate);
-  if (
-    next.version !== policy.version ||
-    next.tenant_id !== policy.tenant_id
-  ) {
+  if (next.version !== policy.version || next.tenant_id !== policy.tenant_id) {
     throw new Error("Assistant cannot change the provider identity.");
   }
   const document = JSON.stringify(candidate, null, 2);

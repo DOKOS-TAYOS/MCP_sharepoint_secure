@@ -43,51 +43,57 @@ export function syntheticPolicy(document: unknown) {
 
   // Sorted aliases retain the relative priority of the original role names.
   const resources = Object.fromEntries(
-    Object.keys(policy.resources).sort().map((key) => {
-      const resource = policy.resources[key];
-      if (!resource) throw new Error("Missing resource.");
-      return [
-        resourceAlias(key),
-        {
-          drive_id: objectId(resource.drive_id),
-          item_id: objectId(resource.item_id),
-          kind: resource.kind,
-          recursive: resource.recursive,
-        },
-      ];
-    }),
+    Object.keys(policy.resources)
+      .sort()
+      .map((key) => {
+        const resource = policy.resources[key];
+        if (!resource) throw new Error("Missing resource.");
+        return [
+          resourceAlias(key),
+          {
+            drive_id: objectId(resource.drive_id),
+            item_id: objectId(resource.item_id),
+            kind: resource.kind,
+            recursive: resource.recursive,
+          },
+        ];
+      }),
   );
   const roles = Object.fromEntries(
-    Object.keys(policy.roles).sort().map((key) => [
-      roleAlias(key),
-      {
-        allow: (policy.roles[key] ?? []).map((rule) => ({
-          resource: resourceAlias(rule.resource),
-          operations: rule.operations,
-          ...(rule.extensions
-            ? { extensions: rule.extensions.map(extension) }
-            : {}),
-          constraints: {
-            ...(rule.constraints.max_file_bytes !== undefined
-              ? { max_file_bytes: rule.constraints.max_file_bytes }
+    Object.keys(policy.roles)
+      .sort()
+      .map((key) => [
+        roleAlias(key),
+        {
+          allow: (policy.roles[key] ?? []).map((rule) => ({
+            resource: resourceAlias(rule.resource),
+            operations: rule.operations,
+            ...(rule.extensions
+              ? { extensions: rule.extensions.map(extension) }
               : {}),
-            ...(rule.constraints.max_rows_per_call !== undefined
-              ? { max_rows_per_call: rule.constraints.max_rows_per_call }
-              : {}),
-            ...(rule.constraints.columns
-              ? { columns: rule.constraints.columns.map(column) }
-              : {}),
-          },
-        })),
-      },
-    ]),
-  );
-  const assignment = (entries: PolicyAssignments, id: (value: string) => string) =>
-    Object.fromEntries(
-      Object.keys(entries).sort().map((key) => [
-        id(key),
-        (entries[key] ?? []).map(roleAlias),
+            constraints: {
+              ...(rule.constraints.max_file_bytes !== undefined
+                ? { max_file_bytes: rule.constraints.max_file_bytes }
+                : {}),
+              ...(rule.constraints.max_rows_per_call !== undefined
+                ? { max_rows_per_call: rule.constraints.max_rows_per_call }
+                : {}),
+              ...(rule.constraints.columns
+                ? { columns: rule.constraints.columns.map(column) }
+                : {}),
+            },
+          })),
+        },
       ]),
+  );
+  const assignment = (
+    entries: PolicyAssignments,
+    id: (value: string) => string,
+  ) =>
+    Object.fromEntries(
+      Object.keys(entries)
+        .sort()
+        .map((key) => [id(key), (entries[key] ?? []).map(roleAlias)]),
     );
   const assignments = {
     users: assignment(policy.assignments.users, google ? () => account : uuid),
@@ -96,25 +102,37 @@ export function syntheticPolicy(document: unknown) {
   const r = policy.restrictions;
   const restrictions = r
     ? {
-        ...(r.resources ? { resources: selection(r.resources, resourceAlias) } : {}),
+        ...(r.resources
+          ? { resources: selection(r.resources, resourceAlias) }
+          : {}),
         ...(r.drives ? { drives: selection(r.drives, objectId) } : {}),
-        ...(r.extensions ? { extensions: selection(r.extensions, extension) } : {}),
+        ...(r.extensions
+          ? { extensions: selection(r.extensions, extension) }
+          : {}),
         ...(r.mime_types ? { mime_types: selection(r.mime_types, mime) } : {}),
-        ...(r.names ? {
-          names: {
-            ...selection(r.names, name),
-            ...(r.names.allow_glob ? { allow_glob: r.names.allow_glob.map(glob) } : {}),
-            ...(r.names.deny_glob ? { deny_glob: r.names.deny_glob.map(glob) } : {}),
-          },
-        } : {}),
-        ...(r.sharing ? {
-          sharing: {
-            default: r.sharing.default,
-            ...(r.sharing.exceptions
-              ? { exceptions: r.sharing.exceptions.map(resourceAlias) }
-              : {}),
-          },
-        } : {}),
+        ...(r.names
+          ? {
+              names: {
+                ...selection(r.names, name),
+                ...(r.names.allow_glob
+                  ? { allow_glob: r.names.allow_glob.map(glob) }
+                  : {}),
+                ...(r.names.deny_glob
+                  ? { deny_glob: r.names.deny_glob.map(glob) }
+                  : {}),
+              },
+            }
+          : {}),
+        ...(r.sharing
+          ? {
+              sharing: {
+                default: r.sharing.default,
+                ...(r.sharing.exceptions
+                  ? { exceptions: r.sharing.exceptions.map(resourceAlias) }
+                  : {}),
+              },
+            }
+          : {}),
       }
     : undefined;
   const result = {

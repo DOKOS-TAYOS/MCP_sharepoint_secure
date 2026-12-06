@@ -77,7 +77,13 @@ async function validate(
       return;
     }
     if (redact) {
-      json(response, 200, { document: JSON.stringify(syntheticPolicy(parseConfigText(text)), null, 2) });
+      json(response, 200, {
+        document: JSON.stringify(
+          syntheticPolicy(parseConfigText(text)),
+          null,
+          2,
+        ),
+      });
       return;
     }
     if (assistant) {
@@ -113,7 +119,10 @@ async function validate(
   }
 }
 
-export function createStudioServer(settings?: LocalAiSettings, cloudSettings?: CloudAiSettings): Server {
+export function createStudioServer(
+  settings?: LocalAiSettings,
+  cloudSettings?: CloudAiSettings,
+): Server {
   const cloud = cloudSettings ? createCloudAssistant(cloudSettings) : undefined;
   const assistant = settings ? createLocalAssistant(settings) : undefined;
   const assets = new Map([
@@ -186,7 +195,11 @@ export function createStudioServer(settings?: LocalAiSettings, cloudSettings?: C
           response,
           delimiter,
           request.url === "/api/review",
-          request.url === "/api/assistant" ? assistant : request.url === "/api/cloud" ? cloud?.ask : undefined,
+          request.url === "/api/assistant"
+            ? assistant
+            : request.url === "/api/cloud"
+              ? cloud?.ask
+              : undefined,
           request.url === "/api/synthetic",
         );
         return;
