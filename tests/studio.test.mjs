@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { once } from "node:events";
+import { request } from "node:http";
 import { test } from "node:test";
 import { createStudioServer } from "../dist/studio.js";
 
@@ -50,7 +51,17 @@ test("Studio validates and exports policies without native access", async (t) =>
     (await send("{}", { Origin: "https://example.test" })).status,
     403,
   );
-  assert.equal((await send("{}", { Host: "example.test" })).status, 403);
+  // Fetch may replace a caller-supplied Host header. Use the HTTP client
+  // to exercise the exact header received by the server.
+  const wrongHost = await new Promise((resolve, reject) => {
+    const req = request(origin, { headers: { Host: "example.test" } }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+  assert.equal(wrongHost, 403);
   assert.equal(
     (await send("{}", { "Content-Type": "application/json" })).status,
     403,
