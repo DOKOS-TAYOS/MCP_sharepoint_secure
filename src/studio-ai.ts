@@ -21,6 +21,8 @@ const completion = z.object({
         message: z.object({
           content: z.string(),
           tool_calls: z.array(z.unknown()).max(0).optional(),
+          function_call: z.null().optional(),
+          refusal: z.null().optional(),
         }),
       }),
     )

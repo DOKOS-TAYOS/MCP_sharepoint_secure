@@ -9,13 +9,13 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createStudioServer } from "../dist/studio.js";
 
-async function eventually(check) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function eventually(check, label, attempts = 100) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const result = await check();
     if (result) return result;
     await delay(100);
   }
-  throw new Error("Browser check timed out.");
+  throw new Error(`Browser check timed out: ${label}`);
 }
 
 async function listen(server, t) {
@@ -25,23 +25,28 @@ async function listen(server, t) {
   return server.address().port;
 }
 
-async function browserSession(url, directory, t) {
+async function browserSession(directory, t) {
   const profile = join(directory, "profile");
   const browser = spawn(
     process.env.CHROME_BIN || "google-chrome",
     [
       "--headless=new",
       "--disable-gpu",
+      "--disable-dev-shm-usage",
       "--disable-background-networking",
       "--no-first-run",
       "--no-default-browser-check",
       "--remote-debugging-address=127.0.0.1",
       "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
-      url,
+      "about:blank",
     ],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  let stderr = "";
+  browser.stderr.on("data", (chunk) => {
+    stderr = (stderr + chunk.toString()).slice(-4000);
+  });
   let spawnError;
   browser.on("error", (error) => {
     spawnError = error;
@@ -55,24 +60,38 @@ async function browserSession(url, directory, t) {
     await Promise.race([exited, delay(2000)]);
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   });
-  const port = await eventually(async () => {
-    if (spawnError) throw spawnError;
-    if (browser.exitCode !== null)
-      throw new Error("Chrome exited before startup.");
-    try {
-      return (
-        await readFile(join(profile, "DevToolsActivePort"), "utf8")
-      ).split("\n")[0];
-    } catch {
-      return null;
-    }
-  });
-  const page = await eventually(async () => {
-    const result = await fetch(`http://127.0.0.1:${port}/json/list`);
-    return (await result.json()).find(
-      (target) => target.type === "page" && target.url === url,
-    );
-  });
+  const port = await eventually(
+    async () => {
+      if (spawnError) throw spawnError;
+      if (browser.exitCode !== null || browser.signalCode !== null)
+        throw new Error(`Chrome exited before startup: ${stderr}`);
+      try {
+        return (
+          await readFile(join(profile, "DevToolsActivePort"), "utf8")
+        ).split("\n")[0];
+      } catch {
+        return null;
+      }
+    },
+    "Chrome DevTools port",
+    300,
+  );
+  const page = await eventually(
+    async () => {
+      try {
+        const result = await fetch(`http://127.0.0.1:${port}/json/list`, {
+          signal: AbortSignal.timeout(1000),
+        });
+        return (await result.json()).find(
+          (target) => target.type === "page" && target.url === "about:blank",
+        );
+      } catch {
+        return null;
+      }
+    },
+    "Chrome blank page",
+    200,
+  );
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await once(socket, "open");
   t.after(() => socket.close());
@@ -119,7 +138,7 @@ async function browserSession(url, directory, t) {
 }
 
 test("Studio browser edits, validates, previews and applies only confirmed changes", {
-  timeout: 60000,
+  timeout: 120000,
 }, async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "studio-browser-"));
   const csvPath = join(directory, "resources.csv");
@@ -152,12 +171,9 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     createStudioServer({ port: modelPort, model: "fixture" }),
     t,
   );
-  const { command, evaluate } = await browserSession(
-    `http://127.0.0.1:${studio}/`,
-    directory,
-    t,
-  );
-  const wait = (expression) => eventually(() => evaluate(expression));
+  const { command, evaluate } = await browserSession(directory, t);
+  const wait = (expression) =>
+    eventually(() => evaluate(expression), expression);
   const click = (id) =>
     evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
   const edit = (selector, value) =>

@@ -79,3 +79,50 @@ test("cloud adapter is opt-in, accepts synthetic data only and counts attempts",
   await assert.rejects(assistant.ask(request(synthetic)));
   assert.equal(calls, 1);
 });
+
+test("failed cloud attempts consume the budget without retry or fallback", async () => {
+  const policy = syntheticPolicy(
+    parseConfigText(
+      readFileSync(
+        new URL("../config/policy.example.yaml", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const assistant = createCloudAssistant(
+    { model: "fixture", key: "fictional-test-key", requestLimit: 2 },
+    async () => {
+      calls++;
+      if (calls === 1) {
+        await gate;
+        return new Response("Rejected", { status: 429 });
+      }
+      return Response.json({
+        status: "completed",
+        output: [{ type: "function_call", name: "fixture" }],
+      });
+    },
+  );
+  const request = JSON.stringify({
+    policy: JSON.stringify(policy),
+    instruction: "No changes.",
+  });
+  const first = assistant.ask(request);
+  assert.equal(assistant.remaining(), 1);
+  try {
+    await assert.rejects(assistant.ask(request));
+    assert.equal(calls, 1);
+  } finally {
+    release();
+  }
+  await assert.rejects(first);
+  await assert.rejects(assistant.ask(request));
+  assert.equal(assistant.remaining(), 0);
+  await assert.rejects(assistant.ask(request));
+  assert.equal(calls, 2);
+});

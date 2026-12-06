@@ -27,6 +27,9 @@ test("local assistant is disabled unless both settings are explicit", () => {
 test("loopback assistant returns validated proposals and rejects unsafe responses", async (t) => {
   let proposed = policy;
   let redirect = false;
+  let extra = {};
+  let finish = "stop";
+  let raw;
   let calls = 0;
   const server = createServer(async (req, res) => {
     calls++;
@@ -43,8 +46,8 @@ test("loopback assistant returns validated proposals and rejects unsafe response
       JSON.stringify({
         choices: [
           {
-            finish_reason: "stop",
-            message: { content: JSON.stringify(proposed) },
+            finish_reason: finish,
+            message: { content: raw ?? JSON.stringify(proposed), ...extra },
           },
         ],
       }),
@@ -77,4 +80,22 @@ test("loopback assistant returns validated proposals and rejects unsafe response
   assert.equal(calls, 4);
   await assert.rejects(ask("{}"));
   assert.equal(calls, 4);
+  redirect = false;
+  proposed = policy;
+  for (const fields of [
+    { tool_calls: [{ type: "function" }] },
+    { function_call: { name: "fixture" } },
+    { refusal: "Rejected" },
+  ]) {
+    extra = fields;
+    await assert.rejects(ask(request));
+  }
+  extra = {};
+  finish = "length";
+  await assert.rejects(ask(request));
+  finish = "stop";
+  raw = JSON.stringify(policy).replace('"version":1', '"version":1,"version":1');
+  await assert.rejects(ask(request));
+  raw = undefined;
+  assert.deepEqual((await ask(request)).changes, []);
 });
