@@ -8,7 +8,7 @@ Provide an optional local-first browser-based administration tool for the existi
 
 - Separate Node.js entry point, loopback only, ephemeral port, no MCP routes, no document-provider credentials or calls, no database, no deployment writes.
 - Browser assets served locally; no CDN, telemetry, browser persistence or browser-to-external network requests. Optional inference uses a separately enabled, bounded server-side adapter. Validate Host and Origin, reject cross-origin requests, bound request sizes and deadlines, disable caching, and apply a restrictive CSP. Treat the local OS/browser session as trusted; this is not a shared or remote administration service.
-- Reuse `parseConfigText`, `parsePolicy` and later `authorize` and `assignedRoles`. The original file representation remains the editable draft; the normalized runtime policy is not a serialization format. No second authorization engine or independently maintained validation schema.
+- Reuse `parseConfigText`, `parsePolicy` and `authorize` and `assignedRoles`. The original file representation remains the editable draft; the normalized runtime policy is not a serialization format. No second authorization engine or independently maintained validation schema.
 - Preserve deny-by-default, provider-specific identities, additive complete rules, global restrictions, plugin constraints, and read-only provider behavior. Never infer identities or native permissions. Microsoft sharing restrictions fail closed; Google remains a single-account local pilot.
 - Export only validated policies; no automatic overwrite, reload, deployment or granting of native permissions. Never accept secrets into policy drafts. Keep exported files private.
 - Use small typed server modules and native browser HTML/CSS/JS; add dependencies only for demonstrated need. Follow existing Node, Biome and CI checks on Windows/Linux.
@@ -28,29 +28,36 @@ Provide an optional local-first browser-based administration tool for the existi
 
 Each increment must be usable independently, reviewed against its security boundary and tested before integration. Provider live acceptance remains a separate prerequisite for using real tenant data. The Studio is not an authorization authority or a substitute for provider verification.
 
-## Status
+## Final development checkpoint
 
-Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increment 5 passed CI at `9a82fbb2`. Increment 6 passed CI at `9dbcb8fd`. Increment 7 passed CI at `431cc9ff` with a separately enabled OpenAI adapter for synthetic review only. Increment 8 is evaluated: retain the local server rather than introduce a second validator or browser distribution. Added a headless browser smoke test. Both push and pull-request CI passed at `38875e11`, including the expanded local/cloud mock workflow. Live acceptance remains pending. See [the preview guide](CONFIGURATION_STUDIO.md). No live provider deployment or model compatibility has been certified.
+The eight planned increments are complete or evaluated. The local server remains
+the supported distribution; standalone HTML is deferred to avoid duplicating
+validation and security boundaries.
 
-## Integration checkpoint
+- [PR #2](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/pull/2):
+  implementation and automated offline acceptance integrated at `cceaffc4`.
+- [PR #3](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/pull/3):
+  final interface polish integrated at `eae359fc`, including system/light/dark
+  appearance, contextual guidance and responsive layout. The administrator
+  accepted the visual result.
+- [Main CI](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/actions/runs/47712122280)
+  passed on `eae359fc`: Linux, Windows, Docker, dependency audit and headless
+  Chrome, including mocked local/cloud workflows and theme switching.
 
-The planned implementation and automated offline acceptance are complete at
-`38875e11` (push run 47693405380, PR run 47693409532). Browser startup was
-stabilized and tests now cover failed/incomplete assistant responses,
-concurrent cloud requests, budget exhaustion and explicit consent. No real
-model or provider credentials were used.
+## Maintenance and remaining live acceptance
 
-Remaining acceptance, in order:
+The planned Studio development is closed. Follow the
+[operator guide](CONFIGURATION_STUDIO.md) for normal use and troubleshooting.
+No live provider deployment or model compatibility has been certified.
 
-1. Review the current PR checks and authorize integration into main.
-2. On the intended administrator workstation, run the Studio using fictional
-   policies, verify layout, controls, import/export and review results.
-3. Optionally connect a trusted local model and test a small fictional
-   proposal. Test cloud inference only with explicit consent and a separately
-   controlled API budget.
-4. Before real document access, perform the provider and client live pilot
-   checklists in CONFIGURATION.md and GOOGLE_DRIVE.md. Record redacted
-   pass/fail evidence separately from offline Studio acceptance.
+1. Before deployment, complete the workstation acceptance checklist using
+   fictional policies.
+2. If using inference, verify the intended trusted local model or explicitly
+   consent to a synthetic cloud request under a separately controlled budget.
+3. Before accessing real documents, complete the provider and client live
+   pilot checklists in [CONFIGURATION.md](CONFIGURATION.md) and
+   [GOOGLE_DRIVE.md](GOOGLE_DRIVE.md). Keep redacted evidence separate from
+   offline acceptance.
 
-Do not reopen the standalone HTML work or add additional adapters until a
-specific acceptance finding or distribution requirement justifies it.
+Reopen development only for concrete findings or justified requirements.
+Do not add further adapters or standalone HTML without a demonstrated need.

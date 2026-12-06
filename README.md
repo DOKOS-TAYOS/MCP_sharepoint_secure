@@ -47,9 +47,9 @@ npm run guard -- doctor config/policy.plugins.example.yaml
 
 These commands inspect local configuration only. Native permissions require the provider-specific live verification steps.
 
-## Configuration Studio (development preview)
+## Configuration Studio
 
-The optional [local policy editor](docs/CONFIGURATION_STUDIO.md) imports YAML/JSON and CSV additions, edits policies visually, reviews configured grants and simulated decisions, and exports validated JSON without modifying the running service. Run `npm run build` and `node dist/studio-main.js`, then open the printed loopback URL. See the [development plan](docs/CONFIGURATION_STUDIO_PLAN.md) for subsequent increments.
+The optional [local policy editor](docs/CONFIGURATION_STUDIO.md) imports YAML/JSON and CSV additions, edits policies visually, reviews configured grants and simulated decisions, and exports validated JSON without modifying the running service. Run `npm run build` and `node dist/studio-main.js`, then open the printed loopback URL. The interface includes system/light/dark appearance, contextual guidance, deployment templates and optional, disabled-by-default local and synthetic cloud AI review. The [completed development plan](docs/CONFIGURATION_STUDIO_PLAN.md) records automated acceptance and remaining live checks. No real provider or model compatibility is certified.
 
 ## Design
 
