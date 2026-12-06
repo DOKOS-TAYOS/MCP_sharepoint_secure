@@ -245,7 +245,9 @@ export function createEditor(root, catalog, onChange) {
     );
     for (const [alias, role] of Object.entries(policy.roles)) {
       const card = group(parent, alias);
-      role.allow.forEach((rule, index) => ruleEditor(card, rule, index, role.allow));
+      for (const [index, rule] of role.allow.entries()) {
+        ruleEditor(card, rule, index, role.allow);
+      }
       card.append(
         button("Add rule", () => {
           role.allow.push({ resource: "", operations: [] });
@@ -259,20 +261,21 @@ export function createEditor(root, catalog, onChange) {
 
   function assignments(parent) {
     parent.append(element("p", "Assign existing roles to stable user or group identifiers. Google groups are not supported."));
+    const available = element("details");
+    available.append(
+      element("summary", "Available role aliases"),
+      element("p", Object.keys(policy.roles).join(", ") || "No roles yet."),
+    );
+    parent.append(available);
     for (const kind of ["users", "groups"]) {
       const card = group(parent, kind);
       const mapping = policy.assignments[kind];
       for (const [id, assigned] of Object.entries(mapping)) {
         const entry = group(card, id);
-        // Keep orphaned references visible instead of silently removing them.
-        for (const role of new Set([...Object.keys(policy.roles), ...assigned])) {
-          check(entry, role, mapping[id].includes(role), (value) => {
-            mapping[id] = value
-              ? [...mapping[id], role]
-              : mapping[id].filter((item) => item !== role);
-            changed();
-          });
-        }
+        listField(entry, "Assigned role aliases (one per line)", assigned, (values) => {
+          mapping[id] = values;
+          changed();
+        });
         remove(entry, mapping, id);
       }
       if (!(policy.version === 2 && kind === "groups")) {

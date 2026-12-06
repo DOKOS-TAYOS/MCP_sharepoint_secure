@@ -41,13 +41,6 @@ section {
   border: 1px solid #d5dfe8;
   border-radius: 0.5rem;
 }
-aside button,
-aside input,
-aside label {
-  display: block;
-  margin-bottom: 0.8rem;
-  max-width: 100%;
-}
 textarea {
   width: 100%;
   resize: vertical;
@@ -68,6 +61,13 @@ button {
 button:disabled {
   background: #667786;
   cursor: default;
+}
+aside button,
+aside input,
+aside label {
+  display: block;
+  margin-bottom: 0.8rem;
+  max-width: 100%;
 }
 .actions {
   display: flex;
