@@ -182,3 +182,24 @@ independent schema or embedding credentials in HTML would undermine the
 project's security boundary. Do not introduce a second implementation.
 Revisit a portable offline-only bundle if a concrete distribution need
 justifies the added build and acceptance burden.
+
+## First workstation acceptance
+
+Use the repository's fictional `config/policy.example.yaml` and
+`config/policy.google.example.yaml` files. No credentials or model service
+are needed for this check.
+
+1. Import an example, validate it, inspect each visual section and export
+   JSON. Import that export again and compare it to the original policy.
+2. Edit a resource or role, confirm export is disabled until revalidated,
+   and verify an invalid reference prevents export.
+3. Import a small fictional CSV, inspect the preview, cancel and confirm
+   that the draft did not change. Repeat with explicit approval.
+4. Run offline review and a hypothetical allow and deny scenario. Inspect
+   the rule and reason, not just the decision.
+5. Check the deployment templates and the layout at your normal window
+   size. Optional model checks follow the separate assistant instructions
+   above.
+
+Report any unexpected result with the commit, browser and OS, using
+fictional configuration only. Do not send actual policies or credentials.

@@ -30,4 +30,27 @@ Each increment must be usable independently, reviewed against its security bound
 
 ## Status
 
-Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increment 5 passed CI at `9a82fbb2`. Increment 6 passed CI at `9dbcb8fd`. Increment 7 passed CI at `431cc9ff` with a separately enabled OpenAI adapter for synthetic review only. Increment 8 is evaluated: retain the local server rather than introduce a second validator or browser distribution. Added a headless browser smoke test; current-head CI and live model acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). No live provider deployment or model compatibility has been certified.
+Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increment 5 passed CI at `9a82fbb2`. Increment 6 passed CI at `9dbcb8fd`. Increment 7 passed CI at `431cc9ff` with a separately enabled OpenAI adapter for synthetic review only. Increment 8 is evaluated: retain the local server rather than introduce a second validator or browser distribution. Added a headless browser smoke test. Both push and pull-request CI passed at `38875e11`, including the expanded local/cloud mock workflow. Live acceptance remains pending. See [the preview guide](CONFIGURATION_STUDIO.md). No live provider deployment or model compatibility has been certified.
+
+## Integration checkpoint
+
+The planned implementation and automated offline acceptance are complete at
+`38875e11` (push run 47693405380, PR run 47693409532). Browser startup was
+stabilized and tests now cover failed/incomplete assistant responses,
+concurrent cloud requests, budget exhaustion and explicit consent. No real
+model or provider credentials were used.
+
+Remaining acceptance, in order:
+
+1. Review the current PR checks and authorize integration into main.
+2. On the intended administrator workstation, run the Studio using fictional
+   policies, verify layout, controls, import/export and review results.
+3. Optionally connect a trusted local model and test a small fictional
+   proposal. Test cloud inference only with explicit consent and a separately
+   controlled API budget.
+4. Before real document access, perform the provider and client live pilot
+   checklists in CONFIGURATION.md and GOOGLE_DRIVE.md. Record redacted
+   pass/fail evidence separately from offline Studio acceptance.
+
+Do not reopen the standalone HTML work or add additional adapters until a
+specific acceptance finding or distribution requirement justifies it.
