@@ -64,7 +64,8 @@ export function createCsvImport(getBase, applyDraft) {
     const base = getBase();
     const source = file.files[0];
     if (!base || !source || source.size > 256 * 1024) {
-      message.textContent = "Validate the draft and select a CSV up to 256 KiB.";
+      message.textContent =
+        "Validate the draft and select a CSV up to 256 KiB.";
       return;
     }
     const pending = generation;
@@ -72,7 +73,8 @@ export function createCsvImport(getBase, applyDraft) {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(
         await source.arrayBuffer(),
       );
-      const endpoint = delimiter.value === ";" ? "/api/csv-semicolon" : "/api/csv";
+      const endpoint =
+        delimiter.value === ";" ? "/api/csv-semicolon" : "/api/csv";
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
@@ -96,7 +98,8 @@ export function createCsvImport(getBase, applyDraft) {
     const pending = generation;
     const mapping = Object.create(null);
     for (const select of columns.querySelectorAll("select")) {
-      if (select.value !== "") mapping[select.dataset.field] = Number(select.value);
+      if (select.value !== "")
+        mapping[select.dataset.field] = Number(select.value);
     }
     try {
       const { candidate, additions } = proposeCsv(
@@ -113,7 +116,14 @@ export function createCsvImport(getBase, applyDraft) {
       const result = await response.json();
       if (pending !== generation || getBase() !== base) return;
       if (!response.ok) throw new Error(result.error);
-      preview.textContent = JSON.stringify(additions, null, 2);
+      const reviewed = { additions };
+      if (kind.value === "users" || kind.value === "groups") {
+        const aliases = new Set(Object.values(additions).flat());
+        reviewed.assigned_role_rules = Object.fromEntries(
+          [...aliases].map((alias) => [alias, candidate.roles[alias]]),
+        );
+      }
+      preview.textContent = JSON.stringify(reviewed, null, 2);
       proposal = { base, document: result.document };
       apply.disabled = false;
       message.textContent =

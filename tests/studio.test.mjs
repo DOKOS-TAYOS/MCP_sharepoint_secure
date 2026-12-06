@@ -72,3 +72,34 @@ test("Studio validates and exports policies without native access", async (t) =>
   );
   assert.equal((await fetch(`${origin}/src/config.ts`)).status, 404);
 });
+
+test("Studio CSV endpoints retain local request protections", async (t) => {
+  const server = createStudioServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const send = (body, headers = {}) =>
+    fetch(`${origin}/api/csv-semicolon`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "text/plain;charset=UTF-8",
+        ...headers,
+      },
+      body,
+    });
+  const result = await send("id;roles\n001;reader");
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), {
+    headers: ["id", "roles"],
+    rows: [["001", "reader"]],
+  });
+  assert.equal((await send("a;a\n1;2")).status, 400);
+  assert.equal((await send("x".repeat(256 * 1024 + 1))).status, 413);
+  assert.equal(
+    (await send("id;roles\n001;reader", { Origin: "https://example.test" }))
+      .status,
+    403,
+  );
+});

@@ -9,12 +9,7 @@ export const fields = {
   },
   roles: {
     required: ["alias", "resource", "operations"],
-    optional: [
-      "extensions",
-      "max_file_bytes",
-      "max_rows_per_call",
-      "columns",
-    ],
+    optional: ["extensions", "max_file_bytes", "max_rows_per_call", "columns"],
   },
   users: { required: ["id", "roles"], optional: [] },
   groups: { required: ["id", "roles"], optional: [] },
@@ -103,7 +98,9 @@ export function proposeCsv(base, kind, rows, mapping) {
         }
         const rules = additions[key].allow;
         if (
-          rules.some((existing) => JSON.stringify(existing) === JSON.stringify(rule))
+          rules.some(
+            (existing) => JSON.stringify(existing) === JSON.stringify(rule),
+          )
         ) {
           throw new Error("Duplicate role rule.");
         }
