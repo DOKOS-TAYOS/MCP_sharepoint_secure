@@ -26,7 +26,7 @@
       </label>
     </header>
     <main>
-      <aside aria-label="Setup and guidance">
+      <aside class="source" aria-label="Policy source">
         <div class="sidebar-card">
           <p class="eyebrow">Start here</p>
           <h2>Policy source</h2>
@@ -36,36 +36,6 @@
           <label for="import">Import YAML / JSON</label>
           <input id="import" type="file" accept=".yaml,.yml,.json">
           <small class="hint">UTF-8, up to 256 KiB. The original file is never overwritten.</small>
-        </div>
-        <div class="sidebar-card">
-          <p class="eyebrow">Workflow</p>
-          <h2>Configure in order</h2>
-          <ol class="workflow">
-            <li><strong>Identity</strong><small>Bind the policy to a tenant or account.</small></li>
-            <li><strong>Resources</strong><small>Define files and folders by stable IDs.</small></li>
-            <li><strong>Roles</strong><small>Grant explicit operations on resources.</small></li>
-            <li><strong>Assignments</strong><small>Connect users or groups to roles.</small></li>
-            <li><strong>Restrictions &amp; plugins</strong><small>Narrow access and optionally enable tools.</small></li>
-            <li><strong>Validate &amp; review</strong><small>Simulate, compare and export the draft.</small></li>
-          </ol>
-        </div>
-        <div class="sidebar-card">
-          <h2>Optional AI setup</h2>
-          <p id="ai-availability" role="status">Checking configured adapters…</p>
-          <details class="setup-help">
-            <summary>How to enable AI</summary>
-            <p>Set environment variables before launching Studio. Restart to apply them.</p>
-            <h3>Local model</h3>
-            <p>Start a trusted llama.cpp-compatible service on 127.0.0.1. Set <code>STUDIO_LOCAL_AI_PORT</code> and <code>STUDIO_LOCAL_AI_MODEL</code>.</p>
-            <h3>OpenAI API</h3>
-            <p>Set <code>STUDIO_CLOUD_AI_MODEL</code>, <code>STUDIO_CLOUD_AI_KEY</code> and <code>STUDIO_CLOUD_AI_REQUEST_LIMIT</code> (1–10). Only synthetic policy review is available. Configure provider spending limits separately.</p>
-            <p>See <code>docs/CONFIGURATION_STUDIO.md</code> for commands. Never paste an API key here.</p>
-          </details>
-        </div>
-        <div class="sidebar-card boundary">
-          <h2><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 7v5c0 5-4 8-9 10-5-2-9-5-9-10V7l9-4Z M8 12l3 3 5-6"/></svg> Security boundary</h2>
-          <p>Stable provider IDs, not emails or paths. No credentials in drafts. Google Drive is a single-account pilot.</p>
-          <p>Offline validation does not verify native access or change a running server.</p>
         </div>
       </aside>
       <section class="workspace" aria-label="Policy workspace">
@@ -170,6 +140,38 @@
           <pre id="cloud-output"></pre>
         </details>
       </section>
+      <aside class="guidance" aria-label="Configuration guidance">
+        <div class="sidebar-card">
+          <p class="eyebrow">Workflow</p>
+          <h2>Configure in order</h2>
+          <ol class="workflow">
+            <li><strong>Identity</strong><small>Bind the policy to a tenant or account.</small></li>
+            <li><strong>Resources</strong><small>Define files and folders by stable IDs.</small></li>
+            <li><strong>Roles</strong><small>Grant explicit operations on resources.</small></li>
+            <li><strong>Assignments</strong><small>Connect users or groups to roles.</small></li>
+            <li><strong>Restrictions &amp; plugins</strong><small>Narrow access and optionally enable tools.</small></li>
+            <li><strong>Validate &amp; review</strong><small>Simulate, compare and export the draft.</small></li>
+          </ol>
+        </div>
+        <div class="sidebar-card">
+          <h2>Optional AI setup</h2>
+          <p id="ai-availability" role="status">Checking configured adapters…</p>
+          <details class="setup-help">
+            <summary>How to enable AI</summary>
+            <p>Set environment variables before launching Studio. Restart to apply them.</p>
+            <h3>Local model</h3>
+            <p>Start a trusted llama.cpp-compatible service on 127.0.0.1. Set <code>STUDIO_LOCAL_AI_PORT</code> and <code>STUDIO_LOCAL_AI_MODEL</code>.</p>
+            <h3>OpenAI API</h3>
+            <p>Set <code>STUDIO_CLOUD_AI_MODEL</code>, <code>STUDIO_CLOUD_AI_KEY</code> and <code>STUDIO_CLOUD_AI_REQUEST_LIMIT</code> (1–10). Only synthetic policy review is available. Configure provider spending limits separately.</p>
+            <p>See <code>docs/CONFIGURATION_STUDIO.md</code> for commands. Never paste an API key here.</p>
+          </details>
+        </div>
+        <div class="sidebar-card boundary">
+          <h2><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 7v5c0 5-4 8-9 10-5-2-9-5-9-10V7l9-4Z M8 12l3 3 5-6"/></svg> Security boundary</h2>
+          <p>Stable provider IDs, not emails or paths. No credentials in drafts. Google Drive is a single-account pilot.</p>
+          <p>Offline validation does not verify native access or change a running server.</p>
+        </div>
+      </aside>
     </main>
   </body>
 </html>

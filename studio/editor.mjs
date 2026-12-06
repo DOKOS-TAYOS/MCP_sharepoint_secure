@@ -34,6 +34,13 @@ const fieldHelp = {
   "Exception resource aliases (one per line)":
     "Existing resource aliases that override the sharing default.",
 };
+const restrictionHelp = {
+  resources: "Filter by configured resource alias, e.g. reports.",
+  drives: "Filter by stable provider drive ID.",
+  names: "Filter by item name or a glob pattern, not a path.",
+  extensions: "Filter by file extension without a leading dot.",
+  mime_types: "Filter by MIME type, e.g. text/plain.",
+};
 const operationHelp = {
   list: "List authorized folder contents.",
   search: "Search within authorized resources.",
@@ -310,7 +317,8 @@ export function createEditor(root, catalog, onChange) {
             : rule.operations.filter((item) => item !== operation);
           changed();
         },
-        operationHelp[operation],
+        operationHelp[operation] ??
+          catalog.plugins.find((plugin) => plugin.name === operation)?.description,
       );
     }
     optionalList(
@@ -417,7 +425,7 @@ export function createEditor(root, catalog, onChange) {
     parent.append(
       element(
         "p",
-        "Global filters narrow all grants. Denials take priority; an allowlist alone never grants access.",
+        "Global filters narrow all grants. Allow lists limit matching items; deny lists exclude them and take priority. Neither creates a grant. Clear a list to edit it, or explicitly remove the filter to change its scope.",
       ),
     );
     const restrictions = policy.restrictions ?? {};
@@ -438,6 +446,7 @@ export function createEditor(root, catalog, onChange) {
       "mime_types",
     ]) {
       const card = group(parent, key);
+      card.append(element("p", restrictionHelp[key]));
       const selection = restrictions[key] ?? {};
       const filters =
         key === "names"

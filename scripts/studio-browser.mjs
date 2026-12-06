@@ -255,6 +255,10 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     );
     if (theme !== "auto") {
       assert.equal(
+        await evaluate("getComputedStyle(document.body).backgroundColor"),
+        theme === "dark" ? "rgb(16, 23, 34)" : "rgb(237, 242, 247)",
+      );
+      assert.equal(
         await evaluate(
           "getComputedStyle(document.documentElement).colorScheme",
         ),
@@ -262,6 +266,14 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
       );
     }
   }
+  await command("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: "dark" }],
+  });
+  assert.equal(
+    await evaluate("getComputedStyle(document.body).backgroundColor"),
+    "rgb(16, 23, 34)",
+  );
+  await command("Emulation.setEmulatedMedia", { features: [] });
   await command("Emulation.setDeviceMetricsOverride", {
     width: 390,
     height: 844,
@@ -270,6 +282,12 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   });
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      'document.querySelector(".workspace").offsetTop < document.querySelector(".guidance").offsetTop',
+    ),
     true,
   );
   await command("Emulation.clearDeviceMetricsOverride");
@@ -352,6 +370,12 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
 
   await edit("#visual input", "11111111-1111-1111-1111-111111111111");
   await click("section-Restrictions");
+  assert.equal(
+    await evaluate(
+      'document.querySelector("#section-Restrictions").getAttribute("aria-pressed")',
+    ),
+    "true",
+  );
   await evaluate(
     'document.querySelector("#visual input[type=checkbox]").click()',
   );
