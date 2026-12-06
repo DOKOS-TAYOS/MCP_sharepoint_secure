@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { once } from "node:events";
+import { test } from "node:test";
+import { createStudioServer } from "../dist/studio.js";
+
+test("Studio validates and exports policies without native access", async (t) => {
+  const server = createStudioServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const send = (body, headers = {}) =>
+    fetch(`${origin}/api/validate`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "text/plain;charset=UTF-8",
+        ...headers,
+      },
+      body,
+    });
+
+  const page = await fetch(origin);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+
+  for (const filename of ["policy.example.yaml", "policy.google.example.yaml"]) {
+    const source = readFileSync(new URL(`../config/${filename}`, import.meta.url), "utf8");
+    const result = await send(source);
+    assert.equal(result.status, 200);
+    const payload = await result.json();
+    assert.equal(payload.native_permissions_verified, false);
+    assert.equal((await send(payload.document)).status, 200);
+  }
+
+  assert.equal((await send("version: 1\nversion: 2")).status, 400);
+  assert.equal((await send("x".repeat(256 * 1024 + 1))).status, 413);
+  assert.equal((await send("{}", { Origin: "https://example.test" })).status, 403);
+  assert.equal((await send("{}", { Host: "example.test" })).status, 403);
+  assert.equal((await send("{}", { "Content-Type": "application/json" })).status, 403);
+  assert.equal((await fetch(`${origin}/src/config.ts`)).status, 404);
+});

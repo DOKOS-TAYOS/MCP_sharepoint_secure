@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MCP Configuration Studio</title>
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <h1>MCP Configuration Studio</h1>
+      <p>Local administration · Offline policy editor</p>
+    </header>
+    <main>
+      <aside>
+        <h2>Start a policy</h2>
+        <p>Start from an empty deny-all policy or import an existing YAML/JSON file.</p>
+        <button id="microsoft" type="button">New SharePoint policy</button>
+        <button id="google" type="button">New Google Drive policy</button>
+        <label for="import">Import a policy</label>
+        <input id="import" type="file" accept=".yaml,.yml,.json">
+        <h2>Important limits</h2>
+        <p>Use stable provider identifiers, not email addresses or folder names. Never enter credentials. Google Drive is a single-account pilot.</p>
+        <p>This editor checks configured policy only. It cannot verify native access or change a running server.</p>
+      </aside>
+      <section>
+        <h2><label for="draft">Policy draft</label></h2>
+        <p>Replace the fictional identity with your actual provider identifier. Resources, roles, assignments and optional restrictions remain editable here.</p>
+        <textarea id="draft" rows="22" spellcheck="false" autocomplete="off"></textarea>
+        <div class="actions">
+          <button id="validate" type="button">Validate policy</button>
+          <button id="export" type="button" disabled>Download validated JSON</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">Not validated.</p>
+      </section>
+    </main>
+  </body>
+</html>
