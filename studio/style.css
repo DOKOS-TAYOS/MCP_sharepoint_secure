@@ -29,7 +29,9 @@
 }
 body {
   margin: 0;
-  font: 15px / 1.55 system-ui, sans-serif;
+  font:
+    15px / 1.55 system-ui,
+    sans-serif;
   color: var(--ink);
   background: var(--canvas);
 }
@@ -196,7 +198,9 @@ input[type="checkbox"] {
 }
 textarea {
   resize: vertical;
-  font: 13px / 1.6 ui-monospace, monospace;
+  font:
+    13px / 1.6 ui-monospace,
+    monospace;
 }
 textarea[readonly] {
   background: var(--subtle);
@@ -414,7 +418,9 @@ pre {
   border-radius: 0.4rem;
   background: var(--subtle);
   color: var(--ink);
-  font: 13px / 1.6 ui-monospace, monospace;
+  font:
+    13px / 1.6 ui-monospace,
+    monospace;
 }
 pre:empty,
 [role="status"]:empty {

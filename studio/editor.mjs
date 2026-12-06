@@ -13,16 +13,26 @@ const fieldHelp = {
   item_id: "Stable file or folder ID from the provider, not a path or URL.",
   Kind: "Select the actual provider item type.",
   Resource: "Choose an existing resource alias for this complete rule.",
-  "New resource alias": "A unique local alias, e.g. reports. Start with a lowercase letter.",
-  "New role alias": "A unique local alias, e.g. reader. Start with a lowercase letter.",
-  "New identity ID": "Microsoft user/group object UUID or the Google account subject.",
-  "Maximum file bytes": "Required for content operations. Positive integer; maximum 10485760 bytes.",
-  "Maximum rows per call": "Required for CSV append/preview rules. Maximum 1000 rows.",
-  "CSV columns (in order, one per line)": "Exact header names in their required order.",
-  "Extensions (one per line, no dot)": "File types covered by the rule, e.g. txt or csv.",
-  "Assigned role aliases (one per line)": "Each alias must already exist in Roles.",
-  "Sharing default": "Global sharing restriction. Does not grant native access.",
-  "Exception resource aliases (one per line)": "Existing resource aliases that override the sharing default.",
+  "New resource alias":
+    "A unique local alias, e.g. reports. Start with a lowercase letter.",
+  "New role alias":
+    "A unique local alias, e.g. reader. Start with a lowercase letter.",
+  "New identity ID":
+    "Microsoft user/group object UUID or the Google account subject.",
+  "Maximum file bytes":
+    "Required for content operations. Positive integer; maximum 10485760 bytes.",
+  "Maximum rows per call":
+    "Required for CSV append/preview rules. Maximum 1000 rows.",
+  "CSV columns (in order, one per line)":
+    "Exact header names in their required order.",
+  "Extensions (one per line, no dot)":
+    "File types covered by the rule, e.g. txt or csv.",
+  "Assigned role aliases (one per line)":
+    "Each alias must already exist in Roles.",
+  "Sharing default":
+    "Global sharing restriction. Does not grant native access.",
+  "Exception resource aliases (one per line)":
+    "Existing resource aliases that override the sharing default.",
 };
 const operationHelp = {
   list: "List authorized folder contents.",

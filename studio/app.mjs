@@ -125,7 +125,8 @@ document.querySelector("#import").addEventListener("change", async (event) => {
     draft.value = text;
     invalidate("Imported. Validate to open the visual editor.");
   } catch {
-    if (revision === pending) invalidate("Cannot import this policy file.", "error");
+    if (revision === pending)
+      invalidate("Cannot import this policy file.", "error");
   }
 });
 

@@ -255,7 +255,9 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     );
     if (theme !== "auto") {
       assert.equal(
-        await evaluate("getComputedStyle(document.documentElement).colorScheme"),
+        await evaluate(
+          "getComputedStyle(document.documentElement).colorScheme",
+        ),
         theme,
       );
     }
