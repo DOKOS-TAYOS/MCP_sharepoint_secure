@@ -166,7 +166,14 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     field.value = ${JSON.stringify(value)};
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }`);
-  await wait('!document.querySelector("#visual").hidden');
+  await command("Page.enable");
+  const navigation = await command("Page.navigate", {
+    url: `http://127.0.0.1:${studio}/`,
+  });
+  assert.equal(navigation.errorText, undefined);
+  await wait(
+    'document.readyState === "complete" && document.querySelector("#visual")?.hidden === false',
+  );
   await edit("#visual input", "11111111-1111-1111-1111-111111111111");
   await click("validate");
   await wait('!document.querySelector("#export").disabled');
