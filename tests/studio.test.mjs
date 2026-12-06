@@ -24,10 +24,19 @@ test("Studio validates and exports policies without native access", async (t) =>
   const page = await fetch(origin);
   assert.equal(page.status, 200);
   assert.equal(page.headers.get("cache-control"), "no-store");
-  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.match(
+    page.headers.get("content-security-policy"),
+    /frame-ancestors 'none'/,
+  );
 
-  for (const filename of ["policy.example.yaml", "policy.google.example.yaml"]) {
-    const source = readFileSync(new URL(`../config/${filename}`, import.meta.url), "utf8");
+  for (const filename of [
+    "policy.example.yaml",
+    "policy.google.example.yaml",
+  ]) {
+    const source = readFileSync(
+      new URL(`../config/${filename}`, import.meta.url),
+      "utf8",
+    );
     const result = await send(source);
     assert.equal(result.status, 200);
     const payload = await result.json();
@@ -37,8 +46,14 @@ test("Studio validates and exports policies without native access", async (t) =>
 
   assert.equal((await send("version: 1\nversion: 2")).status, 400);
   assert.equal((await send("x".repeat(256 * 1024 + 1))).status, 413);
-  assert.equal((await send("{}", { Origin: "https://example.test" })).status, 403);
+  assert.equal(
+    (await send("{}", { Origin: "https://example.test" })).status,
+    403,
+  );
   assert.equal((await send("{}", { Host: "example.test" })).status, 403);
-  assert.equal((await send("{}", { "Content-Type": "application/json" })).status, 403);
+  assert.equal(
+    (await send("{}", { "Content-Type": "application/json" })).status,
+    403,
+  );
   assert.equal((await fetch(`${origin}/src/config.ts`)).status, 404);
 });

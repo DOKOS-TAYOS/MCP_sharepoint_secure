@@ -29,7 +29,12 @@ function respond(
 }
 
 function json(response: ServerResponse, status: number, value: unknown): void {
-  respond(response, status, "application/json; charset=utf-8", JSON.stringify(value));
+  respond(
+    response,
+    status,
+    "application/json; charset=utf-8",
+    JSON.stringify(value),
+  );
 }
 
 async function validate(
@@ -107,7 +112,9 @@ export function createStudioServer(): Server {
           request.headers.origin !== origin ||
           request.headers["content-type"] !== "text/plain;charset=UTF-8"
         ) {
-          json(response, 403, { error: "Same-origin policy request required." });
+          json(response, 403, {
+            error: "Same-origin policy request required.",
+          });
           return;
         }
         void validate(request, response);
@@ -119,7 +126,10 @@ export function createStudioServer(): Server {
           response,
           200,
           asset[0],
-          readFileSync(new URL(`../studio/${asset[1]}`, import.meta.url), "utf8"),
+          readFileSync(
+            new URL(`../studio/${asset[1]}`, import.meta.url),
+            "utf8",
+          ),
         );
         return;
       }

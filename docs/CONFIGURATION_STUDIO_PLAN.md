@@ -15,19 +15,19 @@ Provide an optional local-first browser-based administration tool for the existi
 
 ## Increments and acceptance gates
 
-| Increment | Scope | Acceptance |
-| --- | --- | --- |
-| 1 | Offline local editor, deny-all starters for both providers, YAML/JSON import, canonical validation, JSON export | Valid examples round-trip; invalid/oversized input rejected; stale validation cannot authorize download; host/origin and HTTP denial tests; no new dependencies |
-| 2 | Visual resource, role, assignment, restriction and plugin editors with contextual help and advanced raw editor | All supported fields preserved; edits explicit; references and provider limitations validated by core |
-| 3 | CSV import with column mapping and preview; duplicates/conflicts and permission expansion review | No implicit merging or role escalation; malformed CSV and unknown IDs rejected or surfaced; deterministic preview |
-| 4 | Configured grants matrix, simulated allow/deny and diagnostics; structural diff from prior policy | Same core decisions as CLI; hypothetical facts and native permission limitations labeled; explicit review |
-| 5 | Deployment settings templates without credentials; portable instructions for external AI assistants | No secret ingestion; documented provider prerequisites and safe examples; reviewable export |
-| 6 | Optional local inference (initially llama.cpp-compatible explicitly configured loopback endpoint) | Off by default; bounded calls, structured draft proposals, no shell/filesystem/provider access, validated diff and human approval; no network fallback |
-| 7 | Optional cloud adapter with separate consent, preview/redaction, budget and no fallback | Synthetic tests; no implicit disclosure or spend; clear data boundary |
-| 8 | Evaluate portable standalone HTML using the same validator if practical | No schema duplication; otherwise retain local server |
+| Increment | Scope                                                                                                           | Acceptance                                                                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1         | Offline local editor, deny-all starters for both providers, YAML/JSON import, canonical validation, JSON export | Valid examples round-trip; invalid/oversized input rejected; stale validation cannot authorize download; host/origin and HTTP denial tests; no new dependencies |
+| 2         | Visual resource, role, assignment, restriction and plugin editors with contextual help and advanced raw editor  | All supported fields preserved; edits explicit; references and provider limitations validated by core                                                           |
+| 3         | CSV import with column mapping and preview; duplicates/conflicts and permission expansion review                | No implicit merging or role escalation; malformed CSV and unknown IDs rejected or surfaced; deterministic preview                                               |
+| 4         | Configured grants matrix, simulated allow/deny and diagnostics; structural diff from prior policy               | Same core decisions as CLI; hypothetical facts and native permission limitations labeled; explicit review                                                       |
+| 5         | Deployment settings templates without credentials; portable instructions for external AI assistants             | No secret ingestion; documented provider prerequisites and safe examples; reviewable export                                                                     |
+| 6         | Optional local inference (initially llama.cpp-compatible explicitly configured loopback endpoint)               | Off by default; bounded calls, structured draft proposals, no shell/filesystem/provider access, validated diff and human approval; no network fallback          |
+| 7         | Optional cloud adapter with separate consent, preview/redaction, budget and no fallback                         | Synthetic tests; no implicit disclosure or spend; clear data boundary                                                                                           |
+| 8         | Evaluate portable standalone HTML using the same validator if practical                                         | No schema duplication; otherwise retain local server                                                                                                            |
 
 Each increment must be usable independently, reviewed against its security boundary and tested before integration. Provider live acceptance remains a separate prerequisite for using real tenant data. The Studio is not an authorization authority or a substitute for provider verification.
 
 ## Status
 
-Initial plan recorded before implementation. Increment 1 is the first development target. Later increments are proposals, not implemented features. Keep this table and the user guide synchronized as work progresses.
+Increment 1 is implemented on the development branch; CI and browser acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). Increment 2 is the next development target after validation. Later increments are proposals, not implemented features.

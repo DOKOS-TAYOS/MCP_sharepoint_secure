@@ -3,7 +3,9 @@
 }
 body {
   margin: 0;
-  font: 16px / 1.5 system-ui, sans-serif;
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
   color: #17283b;
   background: #f3f6fa;
 }
