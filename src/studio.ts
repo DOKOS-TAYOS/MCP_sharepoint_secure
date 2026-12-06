@@ -111,16 +111,32 @@ export function createStudioServer(
   const assistant = settings ? createLocalAssistant(settings) : undefined;
   const invalid = "Invalid policy document.";
   const csvError = "Malformed CSV or CSV limits exceeded.";
-  const assistantError = "Assistant unavailable, request budget exhausted, or proposal rejected.";
+  const assistantError =
+    "Assistant unavailable, request budget exhausted, or proposal rejected.";
   const routes = new Map<string, Route>([
     ["/api/validate", { run: validateDocument, error: invalid }],
     ["/api/csv", { run: (text) => parseStudioCsv(text, ","), error: csvError }],
-    ["/api/csv-semicolon", { run: (text) => parseStudioCsv(text, ";"), error: csvError }],
-    ["/api/review", { run: reviewStudioPolicy, error: "Invalid offline review request." }],
-    ["/api/synthetic", {
-      run: (text) => ({ document: JSON.stringify(syntheticPolicy(parseConfigText(text)), null, 2) }),
-      error: invalid,
-    }],
+    [
+      "/api/csv-semicolon",
+      { run: (text) => parseStudioCsv(text, ";"), error: csvError },
+    ],
+    [
+      "/api/review",
+      { run: reviewStudioPolicy, error: "Invalid offline review request." },
+    ],
+    [
+      "/api/synthetic",
+      {
+        run: (text) => ({
+          document: JSON.stringify(
+            syntheticPolicy(parseConfigText(text)),
+            null,
+            2,
+          ),
+        }),
+        error: invalid,
+      },
+    ],
   ]);
   if (assistant) {
     routes.set("/api/assistant", {
@@ -168,9 +184,10 @@ export function createStudioServer(
       }
       const path = request.url ?? "";
       const route = routes.get(path);
-      if (request.method === "POST" && (
-        route || path === "/api/assistant" || path === "/api/cloud"
-      )) {
+      if (
+        request.method === "POST" &&
+        (route || path === "/api/assistant" || path === "/api/cloud")
+      ) {
         if (
           request.headers.origin !== origin ||
           request.headers["content-type"] !== "text/plain;charset=UTF-8"

@@ -27,39 +27,51 @@ async function listen(server, t) {
 
 async function browserSession(url, directory, t) {
   const profile = join(directory, "profile");
-  const browser = spawn(process.env.CHROME_BIN || "google-chrome", [
-    "--headless=new",
-    "--disable-gpu",
-    "--disable-background-networking",
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--remote-debugging-address=127.0.0.1",
-    "--remote-debugging-port=0",
-    `--user-data-dir=${profile}`,
-    url,
-  ], { stdio: "ignore" });
+  const browser = spawn(
+    process.env.CHROME_BIN || "google-chrome",
+    [
+      "--headless=new",
+      "--disable-gpu",
+      "--disable-background-networking",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--remote-debugging-address=127.0.0.1",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profile}`,
+      url,
+    ],
+    { stdio: "ignore" },
+  );
   let spawnError;
-  browser.on("error", (error) => { spawnError = error; });
+  browser.on("error", (error) => {
+    spawnError = error;
+  });
   const exited = new Promise((resolve) => browser.once("close", resolve));
   t.after(async () => {
     browser.kill();
     await Promise.race([exited, delay(2000)]);
-    if (browser.exitCode === null && browser.signalCode === null) browser.kill("SIGKILL");
+    if (browser.exitCode === null && browser.signalCode === null)
+      browser.kill("SIGKILL");
     await Promise.race([exited, delay(2000)]);
     await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   });
   const port = await eventually(async () => {
     if (spawnError) throw spawnError;
-    if (browser.exitCode !== null) throw new Error("Chrome exited before startup.");
+    if (browser.exitCode !== null)
+      throw new Error("Chrome exited before startup.");
     try {
-      return (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
+      return (
+        await readFile(join(profile, "DevToolsActivePort"), "utf8")
+      ).split("\n")[0];
     } catch {
       return null;
     }
   });
   const page = await eventually(async () => {
     const result = await fetch(`http://127.0.0.1:${port}/json/list`);
-    return (await result.json()).find((target) => target.type === "page" && target.url === url);
+    return (await result.json()).find(
+      (target) => target.type === "page" && target.url === url,
+    );
   });
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await once(socket, "open");
@@ -96,17 +108,25 @@ async function browserSession(url, directory, t) {
       returnByValue: true,
     });
     if (result.exceptionDetails) {
-      throw new Error(result.exceptionDetails.exception?.description || "Browser evaluation failed.");
+      throw new Error(
+        result.exceptionDetails.exception?.description ||
+          "Browser evaluation failed.",
+      );
     }
     return result.result.value;
   }
   return { command, evaluate };
 }
 
-test("Studio browser edits, validates, previews and applies only confirmed changes", { timeout: 60000 }, async (t) => {
+test("Studio browser edits, validates, previews and applies only confirmed changes", {
+  timeout: 60000,
+}, async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "studio-browser-"));
   const csvPath = join(directory, "resources.csv");
-  await writeFile(csvPath, "alias,drive_id,item_id,kind\nreports,drive,item,folder\n");
+  await writeFile(
+    csvPath,
+    "alias,drive_id,item_id,kind\nreports,drive,item,folder\n",
+  );
   const model = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -116,19 +136,32 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
       item_id: "second-item",
       kind: "file",
     };
-    res.end(JSON.stringify({
-      choices: [{
-        finish_reason: "stop",
-        message: { content: JSON.stringify(input.current_policy) },
-      }],
-    }));
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(input.current_policy) },
+          },
+        ],
+      }),
+    );
   });
   const modelPort = await listen(model, t);
-  const studio = await listen(createStudioServer({ port: modelPort, model: "fixture" }), t);
-  const { command, evaluate } = await browserSession(`http://127.0.0.1:${studio}/`, directory, t);
+  const studio = await listen(
+    createStudioServer({ port: modelPort, model: "fixture" }),
+    t,
+  );
+  const { command, evaluate } = await browserSession(
+    `http://127.0.0.1:${studio}/`,
+    directory,
+    t,
+  );
   const wait = (expression) => eventually(() => evaluate(expression));
-  const click = (id) => evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
-  const edit = (selector, value) => evaluate(`{
+  const click = (id) =>
+    evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const edit = (selector, value) =>
+    evaluate(`{
     const field = document.querySelector(${JSON.stringify(selector)});
     field.value = ${JSON.stringify(value)};
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -137,44 +170,62 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   await edit("#visual input", "11111111-1111-1111-1111-111111111111");
   await click("validate");
   await wait('!document.querySelector("#export").disabled');
-  assert.equal(await evaluate('document.querySelector("#cloud-panel").hidden'), true);
+  assert.equal(
+    await evaluate('document.querySelector("#cloud-panel").hidden'),
+    true,
+  );
 
   const { root } = await command("DOM.getDocument");
-  const { nodeId } = await command("DOM.querySelector", { nodeId: root.nodeId, selector: "#csv-file" });
+  const { nodeId } = await command("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: "#csv-file",
+  });
   await command("DOM.setFileInputFiles", { nodeId, files: [csvPath] });
   await click("csv-load");
   await wait('!document.querySelector("#csv-review").disabled');
   await click("csv-review");
   await wait('!document.querySelector("#csv-apply").disabled');
-  assert.equal(await evaluate('Object.keys(JSON.parse(document.querySelector("#draft").value).resources).length'), 0);
+  const resources = () =>
+    evaluate('JSON.parse(document.querySelector("#draft").value).resources');
+  const disabled = (id) => evaluate(`document.getElementById("${id}").disabled`);
+  const hidden = (id) => evaluate(`document.getElementById("${id}").hidden`);
+  assert.deepEqual(await resources(), {});
   await evaluate("window.confirm = () => false");
   await click("csv-apply");
-  assert.equal(await evaluate('Object.keys(JSON.parse(document.querySelector("#draft").value).resources).length'), 0);
+  assert.deepEqual(await resources(), {});
   await evaluate("window.confirm = () => true");
   await click("csv-apply");
-  assert.equal(await evaluate('document.querySelector("#export").disabled'), true);
-  assert.equal(await evaluate('JSON.parse(document.querySelector("#draft").value).resources.reports.kind'), "folder");
+  assert.equal(await disabled("export"), true);
+  assert.equal((await resources()).reports.kind, "folder");
 
   await click("validate");
   await wait('!document.querySelector("#export").disabled');
   await click("review-example");
   await click("review-run");
-  await wait('document.querySelector("#review-output").textContent.includes("invalid_identity")');
-  assert.equal(await evaluate('document.querySelectorAll("#review-grants table").length'), 2);
-  assert.equal(await evaluate('document.querySelector("#assistant-panel").hidden'), false);
+  await wait(
+    'document.querySelector("#review-output").textContent.includes("invalid_identity")',
+  );
+  assert.equal(
+    await evaluate('document.querySelectorAll("#review-grants table").length'),
+    2,
+  );
+  assert.equal(await hidden("assistant-panel"), false);
 
   await edit("#assistant-instruction", "Add one fictional file.");
   await click("assistant-consent");
   await click("assistant-run");
   await wait('!document.querySelector("#assistant-apply").disabled');
-  assert.equal(await evaluate('Object.hasOwn(JSON.parse(document.querySelector("#draft").value).resources, "assisted")'), false);
+  assert.equal(Object.hasOwn(await resources(), "assisted"), false);
   await click("assistant-apply");
-  assert.equal(await evaluate('document.querySelector("#export").disabled'), true);
-  assert.equal(await evaluate('JSON.parse(document.querySelector("#draft").value).resources.assisted.kind'), "file");
+  assert.equal(await disabled("export"), true);
+  assert.equal((await resources()).assisted.kind, "file");
   await click("validate");
   await wait('!document.querySelector("#export").disabled');
   await edit("#visual input", "");
-  assert.equal(await evaluate('document.querySelector("#export").disabled'), true);
-  assert.equal(await evaluate('document.querySelector("#assistant-panel").hidden'), true);
-  assert.match(await evaluate('document.querySelector("#template-output").textContent'), /ENTRA_CLIENT_SECRET_FILE=/);
+  assert.equal(await disabled("export"), true);
+  assert.equal(await hidden("assistant-panel"), true);
+  assert.match(
+    await evaluate('document.querySelector("#template-output").textContent'),
+    /ENTRA_CLIENT_SECRET_FILE=/,
+  );
 });
