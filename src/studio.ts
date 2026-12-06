@@ -95,10 +95,9 @@ async function validate(
     });
   } catch (error) {
     json(response, 400, {
-      error:
-        assistant
-          ? "Local assistant unavailable or proposal rejected. Check local settings and use a smaller draft."
-          : error instanceof PolicyConfigError
+      error: assistant
+        ? "Local assistant unavailable or proposal rejected. Check local settings and use a smaller draft."
+        : error instanceof PolicyConfigError
           ? error.message
           : csvDelimiter
             ? "Malformed CSV or CSV limits exceeded."

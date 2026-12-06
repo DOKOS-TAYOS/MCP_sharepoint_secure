@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import {
-  createLocalAssistant,
-  localAiSettings,
-} from "../dist/studio-ai.js";
+import { createLocalAssistant, localAiSettings } from "../dist/studio-ai.js";
 
 const policy = {
   version: 1,
@@ -19,10 +16,12 @@ const policy = {
 test("local assistant is disabled unless both settings are explicit", () => {
   assert.equal(localAiSettings({}), undefined);
   assert.throws(() => localAiSettings({ STUDIO_LOCAL_AI_PORT: "8080" }));
-  assert.throws(() => localAiSettings({
-    STUDIO_LOCAL_AI_PORT: "https://example.test",
-    STUDIO_LOCAL_AI_MODEL: "local",
-  }));
+  assert.throws(() =>
+    localAiSettings({
+      STUDIO_LOCAL_AI_PORT: "https://example.test",
+      STUDIO_LOCAL_AI_MODEL: "local",
+    }),
+  );
 });
 
 test("loopback assistant returns validated proposals and rejects unsafe responses", async (t) => {
@@ -40,12 +39,16 @@ test("loopback assistant returns validated proposals and rejects unsafe response
       res.end();
       return;
     }
-    res.end(JSON.stringify({
-      choices: [{
-        finish_reason: "stop",
-        message: { content: JSON.stringify(proposed) },
-      }],
-    }));
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(proposed) },
+          },
+        ],
+      }),
+    );
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

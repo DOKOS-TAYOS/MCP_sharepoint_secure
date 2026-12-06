@@ -15,12 +15,15 @@ let validated = null;
 let editor = null;
 let initial = null;
 const review = createReview(() => validated);
-const assistant = createAssistant(() => validated, (document) => {
-  initial = JSON.parse(document);
-  draft.value = document;
-  invalidate("Assistant proposal applied. Validate again before export.");
-  showVisual(initial);
-});
+const assistant = createAssistant(
+  () => validated,
+  (document) => {
+    initial = JSON.parse(document);
+    draft.value = document;
+    invalidate("Assistant proposal applied. Validate again before export.");
+    showVisual(initial);
+  },
+);
 const csv = createCsvImport(
   () => validated,
   (document) => {

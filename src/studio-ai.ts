@@ -14,23 +14,33 @@ const input = z.strictObject({
   instruction: z.string().trim().min(1).max(4000),
 });
 const completion = z.object({
-  choices: z.array(
-    z.object({
-      finish_reason: z.literal("stop"),
-      message: z.object({
-        content: z.string(),
-        tool_calls: z.array(z.unknown()).max(0).optional(),
+  choices: z
+    .array(
+      z.object({
+        finish_reason: z.literal("stop"),
+        message: z.object({
+          content: z.string(),
+          tool_calls: z.array(z.unknown()).max(0).optional(),
+        }),
       }),
-    }),
-  ).length(1),
+    )
+    .length(1),
 });
 
-export function localAiSettings(env: NodeJS.ProcessEnv): LocalAiSettings | undefined {
+export function localAiSettings(
+  env: NodeJS.ProcessEnv,
+): LocalAiSettings | undefined {
   const port = env.STUDIO_LOCAL_AI_PORT;
   const model = env.STUDIO_LOCAL_AI_MODEL;
   if (port === undefined && model === undefined) return undefined;
-  if (!port || !/^\d+$/.test(port) || !model || model.length > 128 ||
-      Number(port) < 1 || Number(port) > 65535) {
+  if (
+    !port ||
+    !/^\d+$/.test(port) ||
+    !model ||
+    model.length > 128 ||
+    Number(port) < 1 ||
+    Number(port) > 65535
+  ) {
     throw new Error("Invalid local assistant settings.");
   }
   return { port: Number(port), model };
@@ -105,7 +115,10 @@ export function createLocalAssistant(settings: LocalAiSettings) {
       JSON.parse(proposal);
       const candidate = parseConfigText(proposal);
       const next = parsePolicy(candidate);
-      if (next.version !== policy.version || next.tenant_id !== policy.tenant_id) {
+      if (
+        next.version !== policy.version ||
+        next.tenant_id !== policy.tenant_id
+      ) {
         throw new Error("Assistant cannot change the provider identity.");
       }
       const document = JSON.stringify(candidate, null, 2);
