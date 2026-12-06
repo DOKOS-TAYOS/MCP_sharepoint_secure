@@ -6,9 +6,45 @@ function element(tag, text) {
   return node;
 }
 
+const fieldHelp = {
+  tenant_id: "Microsoft Entra tenant (directory) UUID, not a client ID.",
+  account_id: "Stable Google account subject ID, not an email address.",
+  drive_id: "Provider drive ID; use my-drive for the Google local pilot.",
+  item_id: "Stable file or folder ID from the provider, not a path or URL.",
+  Kind: "Select the actual provider item type.",
+  Resource: "Choose an existing resource alias for this complete rule.",
+  "New resource alias": "A unique local alias, e.g. reports. Start with a lowercase letter.",
+  "New role alias": "A unique local alias, e.g. reader. Start with a lowercase letter.",
+  "New identity ID": "Microsoft user/group object UUID or the Google account subject.",
+  "Maximum file bytes": "Required for content operations. Positive integer; maximum 10485760 bytes.",
+  "Maximum rows per call": "Required for CSV append/preview rules. Maximum 1000 rows.",
+  "CSV columns (in order, one per line)": "Exact header names in their required order.",
+  "Extensions (one per line, no dot)": "File types covered by the rule, e.g. txt or csv.",
+  "Assigned role aliases (one per line)": "Each alias must already exist in Roles.",
+  "Sharing default": "Global sharing restriction. Does not grant native access.",
+  "Exception resource aliases (one per line)": "Existing resource aliases that override the sharing default.",
+};
+const operationHelp = {
+  list: "List authorized folder contents.",
+  search: "Search within authorized resources.",
+  get_metadata: "Read item metadata, not content.",
+  read: "Read permitted file content under size and extension limits.",
+  append_csv: "Configured operation only; runtime writes are disabled.",
+};
+
+function addHelp(wrapper, control, label) {
+  const hint = Object.hasOwn(fieldHelp, label) ? fieldHelp[label] : undefined;
+  if (!hint) return;
+  const help = element("small", hint);
+  help.className = "field-help";
+  control.title = hint;
+  wrapper.append(help);
+}
+
 function button(text, action) {
   const node = element("button", text);
   node.type = "button";
+  if (text.startsWith("Remove")) node.className = "secondary danger";
   node.addEventListener("click", action);
   return node;
 }
@@ -32,18 +68,26 @@ function field(parent, label, value, change, options) {
   control.autocomplete = "off";
   control.addEventListener("input", () => change(control.value));
   wrapper.append(control);
+  addHelp(wrapper, control, label);
   parent.append(wrapper);
   return control;
 }
 
-function check(parent, label, checked, change) {
+function check(parent, label, checked, change, hint) {
   const wrapper = element("label");
   wrapper.className = "check";
   const input = element("input");
   input.type = "checkbox";
   input.checked = checked;
   input.addEventListener("change", () => change(input.checked));
-  wrapper.append(input, document.createTextNode(label));
+  const description = element("span", label);
+  if (hint) {
+    wrapper.title = hint;
+    const help = element("small", hint);
+    help.className = "field-help";
+    description.append(help);
+  }
+  wrapper.append(input, description);
   parent.append(wrapper);
 }
 
@@ -57,6 +101,7 @@ function listField(parent, label, values, change) {
     change(input.value.split("\n").filter((line) => line.length > 0));
   });
   wrapper.append(input);
+  addHelp(wrapper, input, label);
   parent.append(wrapper);
 }
 
@@ -255,6 +300,7 @@ export function createEditor(root, catalog, onChange) {
             : rule.operations.filter((item) => item !== operation);
           changed();
         },
+        operationHelp[operation],
       );
     }
     optionalList(
@@ -472,17 +518,27 @@ export function createEditor(root, catalog, onChange) {
   };
   function render() {
     root.replaceChildren();
-    field(
-      root,
-      "Configuration section",
-      section,
-      (value) => {
-        section = value;
+    const nav = element("div");
+    nav.className = "section-nav";
+    nav.setAttribute("role", "group");
+    nav.setAttribute("aria-label", "Configuration section");
+    for (const [index, name] of sections.entries()) {
+      const item = button(name, () => {
+        section = name;
         render();
-      },
-      sections.map((name) => [name, name]),
-    );
+        root.querySelector(`#section-${name}`).focus();
+      });
+      item.id = `section-${name}`;
+      item.setAttribute("aria-pressed", String(section === name));
+      const number = element("span", String(index + 1).padStart(2, "0"));
+      number.className = "step-index";
+      number.setAttribute("aria-hidden", "true");
+      item.prepend(number);
+      nav.append(item);
+    }
+    root.append(nav);
     const panel = group(root, section);
+    panel.className = "section-panel";
     views[section](panel);
   }
 

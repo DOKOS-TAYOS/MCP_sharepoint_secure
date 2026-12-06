@@ -11,6 +11,14 @@ const download = document.querySelector("#export");
 const visual = document.querySelector("#visual");
 const openVisual = document.querySelector("#visual-open");
 const raw = document.querySelector("#raw");
+const theme = document.querySelector("#theme");
+const toolsGate = document.querySelector("#tools-gate");
+const aiAvailability = document.querySelector("#ai-availability");
+
+theme.addEventListener("change", () => {
+  // Appearance is session-only and independent of the policy draft.
+  document.documentElement.dataset.theme = theme.value;
+});
 let revision = 0;
 let validated = null;
 let editor = null;
@@ -36,7 +44,7 @@ const csv = createCsvImport(
   },
 );
 
-function invalidate(message = "Not validated.") {
+function invalidate(message = "Not validated.", state = "draft") {
   revision += 1;
   validated = null;
   csv.invalidate();
@@ -46,10 +54,13 @@ function invalidate(message = "Not validated.") {
   download.disabled = true;
   openVisual.disabled = !editor || !initial;
   status.textContent = message;
+  status.dataset.state = state;
+  toolsGate.hidden = false;
 }
 
 function hideVisual() {
   visual.hidden = true;
+  openVisual.hidden = false;
   raw.open = true;
 }
 
@@ -57,6 +68,7 @@ function showVisual(document) {
   if (!editor) return;
   editor.load(document);
   visual.hidden = false;
+  openVisual.hidden = true;
   raw.open = false;
 }
 
@@ -102,7 +114,7 @@ document.querySelector("#import").addEventListener("change", async (event) => {
     return;
   initial = null;
   hideVisual();
-  invalidate("Reading policy...");
+  invalidate("Reading policy...", "pending");
   const pending = revision;
   try {
     if (file.size > 256 * 1024) throw new Error("Too large.");
@@ -113,12 +125,12 @@ document.querySelector("#import").addEventListener("change", async (event) => {
     draft.value = text;
     invalidate("Imported. Validate to open the visual editor.");
   } catch {
-    if (revision === pending) invalidate("Cannot import this policy file.");
+    if (revision === pending) invalidate("Cannot import this policy file.", "error");
   }
 });
 
 document.querySelector("#validate").addEventListener("click", async () => {
-  invalidate("Validating...");
+  invalidate("Validating...", "pending");
   const pending = revision;
   const text = draft.value;
   try {
@@ -130,7 +142,7 @@ document.querySelector("#validate").addEventListener("click", async () => {
     const result = await response.json();
     if (revision !== pending || draft.value !== text) return;
     if (!response.ok) {
-      invalidate(result.error ?? "Validation failed.");
+      invalidate(result.error ?? "Validation failed.", "error");
       return;
     }
     validated = { text, document: result.document };
@@ -140,9 +152,11 @@ document.querySelector("#validate").addEventListener("click", async () => {
     assistant.enable();
     cloud.enable();
     openVisual.disabled = !editor;
+    status.dataset.state = "valid";
+    toolsGate.hidden = true;
     status.textContent = `Valid offline: ${result.resources} resources, ${result.roles} roles. Native permissions not verified.`;
   } catch {
-    if (revision === pending) invalidate("Validation unavailable.");
+    if (revision === pending) invalidate("Validation unavailable.", "error");
   }
 });
 
@@ -174,6 +188,7 @@ try {
   if (!response.ok) throw new Error("Catalog unavailable.");
   const catalog = await response.json();
   assistant.configure(catalog.local_assistant_enabled === true);
+  aiAvailability.textContent = `Local model: ${catalog.local_assistant_enabled ? "enabled" : "off"}. Cloud review: ${catalog.cloud_assistant_enabled ? "enabled" : "off"}.`;
   cloud.configure(catalog);
   editor = createEditor(visual, catalog, (document) => {
     initial = document;
@@ -183,5 +198,7 @@ try {
   openVisual.disabled = !initial && !validated;
   if (initial) showVisual(initial);
 } catch {
+  aiAvailability.textContent =
+    "Adapter status unavailable. Use the advanced editor.";
   // The advanced editor remains usable even if the visual catalog fails.
 }

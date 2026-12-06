@@ -234,6 +234,48 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     false,
   );
 
+  const beforeTheme = await evaluate('document.querySelector("#draft").value');
+  for (const theme of ["dark", "light", "auto"]) {
+    await evaluate(`{
+      const select = document.querySelector("#theme");
+      select.value = ${JSON.stringify(theme)};
+      select.dispatchEvent(new Event("change"));
+    }`);
+    assert.equal(
+      await evaluate("document.documentElement.dataset.theme"),
+      theme,
+    );
+    assert.equal(
+      await evaluate('document.querySelector("#draft").value'),
+      beforeTheme,
+    );
+    assert.equal(
+      await evaluate('document.querySelector("#export").disabled'),
+      false,
+    );
+    if (theme !== "auto") {
+      assert.equal(
+        await evaluate("getComputedStyle(document.documentElement).colorScheme"),
+        theme,
+      );
+    }
+  }
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  await command("Emulation.clearDeviceMetricsOverride");
+  assert.equal(
+    await evaluate('document.querySelector("#status").dataset.state'),
+    "valid",
+  );
+
   const { root } = await command("DOM.getDocument");
   const { nodeId } = await command("DOM.querySelector", {
     nodeId: root.nodeId,
@@ -307,7 +349,7 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   assert.equal(await hidden("assistant-panel"), true);
 
   await edit("#visual input", "11111111-1111-1111-1111-111111111111");
-  await edit("#visual select", "Restrictions");
+  await click("section-Restrictions");
   await evaluate(
     'document.querySelector("#visual input[type=checkbox]").click()',
   );

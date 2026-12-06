@@ -10,6 +10,11 @@ node dist/studio-main.js
 ```
 
 Open the loopback URL printed in your terminal. Stop the process with Ctrl+C.
+The appearance selector follows the system theme by default and offers light
+and dark overrides for the current page session. No preferences or policies
+are persisted in browser storage. Use the numbered configuration navigation,
+field hints, and setup guidance; the validation toolbar stays visible on wide
+screens.
 Use a trusted local machine and browser. Do not expose the port through a proxy
 or container port mapping. Do not enter credentials; keep policies private.
 
