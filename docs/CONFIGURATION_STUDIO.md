@@ -1,4 +1,4 @@
-# Configuration Studio (development preview)
+# Configuration Studio
 
 The Studio is an optional local policy editor, separate from the MCP runtime.
 Install Node.js 22.16+ and locked dependencies, then run:
@@ -33,7 +33,8 @@ The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not include automatic deployment. No real tenant acceptance is implied.
+[the completed development plan](CONFIGURATION_STUDIO_PLAN.md). Studio does
+not include automatic deployment. No real tenant acceptance is implied.
 
 ## Maintenance
 
@@ -175,7 +176,7 @@ Linux CI runs a headless Chrome smoke test using only Node's built-in
 WebSocket and the installed browser, without adding dependencies. It covers
 visual editing, validation invalidation, CSV review and confirmation,
 simulation, mocked local and cloud proposals, consent, request-budget
-exhaustion and template availability. Run
+exhaustion, template availability, theme switching and narrow-screen layout. Run
 `node --test scripts/studio-browser.mjs` after building; set `CHROME_BIN` if
 the browser executable is not named google-chrome. Use synthetic data only.
 
