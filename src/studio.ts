@@ -9,7 +9,9 @@ import { PolicyConfigError, parsePolicy } from "./config.js";
 import { PLUGIN_DESCRIPTIONS, PLUGIN_NAMES } from "./plugin-catalog.js";
 import { OPERATIONS } from "./policy.js";
 import { createLocalAssistant, type LocalAiSettings } from "./studio-ai.js";
+import { createCloudAssistant, type CloudAiSettings } from "./studio-cloud.js";
 import { parseStudioCsv } from "./studio-csv.js";
+import { syntheticPolicy } from "./studio-redact.js";
 import { reviewStudioPolicy } from "./studio-review.js";
 import { parseConfigText } from "./yaml.js";
 
@@ -48,6 +50,7 @@ async function validate(
   csvDelimiter?: "," | ";",
   review = false,
   assistant?: ReturnType<typeof createLocalAssistant>,
+  redact = false,
 ): Promise<void> {
   const declared = request.headers["content-length"];
   if (declared !== undefined && Number(declared) > MAX_BYTES) {
@@ -73,6 +76,10 @@ async function validate(
       json(response, 200, parseStudioCsv(text, csvDelimiter));
       return;
     }
+    if (redact) {
+      json(response, 200, { document: JSON.stringify(syntheticPolicy(parseConfigText(text)), null, 2) });
+      return;
+    }
     if (assistant) {
       json(response, 200, await assistant(text));
       return;
@@ -96,7 +103,7 @@ async function validate(
   } catch (error) {
     json(response, 400, {
       error: assistant
-        ? "Local assistant unavailable or proposal rejected. Check local settings and use a smaller draft."
+        ? "Assistant unavailable, request budget exhausted, or proposal rejected."
         : error instanceof PolicyConfigError
           ? error.message
           : csvDelimiter
@@ -106,7 +113,8 @@ async function validate(
   }
 }
 
-export function createStudioServer(settings?: LocalAiSettings): Server {
+export function createStudioServer(settings?: LocalAiSettings, cloudSettings?: CloudAiSettings): Server {
+  const cloud = cloudSettings ? createCloudAssistant(cloudSettings) : undefined;
   const assistant = settings ? createLocalAssistant(settings) : undefined;
   const assets = new Map([
     ["/", ["text/html; charset=utf-8", "index.html"]],
@@ -116,6 +124,7 @@ export function createStudioServer(settings?: LocalAiSettings): Server {
     ["/review.mjs", ["text/javascript; charset=utf-8", "review.mjs"]],
     ["/templates.mjs", ["text/javascript; charset=utf-8", "templates.mjs"]],
     ["/assistant.mjs", ["text/javascript; charset=utf-8", "assistant.mjs"]],
+    ["/cloud.mjs", ["text/javascript; charset=utf-8", "cloud.mjs"]],
     ["/csv-import.mjs", ["text/javascript; charset=utf-8", "csv-import.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);
@@ -145,6 +154,8 @@ export function createStudioServer(settings?: LocalAiSettings): Server {
           "/api/csv-semicolon",
           "/api/review",
           "/api/assistant",
+          "/api/cloud",
+          "/api/synthetic",
         ].includes(request.url ?? "")
       ) {
         if (
@@ -160,6 +171,10 @@ export function createStudioServer(settings?: LocalAiSettings): Server {
           json(response, 403, { error: "Local assistant is disabled." });
           return;
         }
+        if (request.url === "/api/cloud" && !cloud) {
+          json(response, 403, { error: "Cloud assistant is disabled." });
+          return;
+        }
         const delimiter =
           request.url === "/api/csv"
             ? ","
@@ -171,7 +186,8 @@ export function createStudioServer(settings?: LocalAiSettings): Server {
           response,
           delimiter,
           request.url === "/api/review",
-          request.url === "/api/assistant" ? assistant : undefined,
+          request.url === "/api/assistant" ? assistant : request.url === "/api/cloud" ? cloud?.ask : undefined,
+          request.url === "/api/synthetic",
         );
         return;
       }
@@ -179,6 +195,9 @@ export function createStudioServer(settings?: LocalAiSettings): Server {
         json(response, 200, {
           operations: OPERATIONS,
           local_assistant_enabled: assistant !== undefined,
+          cloud_assistant_enabled: cloud !== undefined,
+          cloud_model: cloudSettings?.model,
+          cloud_remaining: cloud?.remaining(),
           plugins: PLUGIN_NAMES.map((name) => ({
             name,
             description: PLUGIN_DESCRIPTIONS[name],

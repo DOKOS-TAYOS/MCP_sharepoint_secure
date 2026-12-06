@@ -198,3 +198,17 @@ summary {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#cloud-panel {
+  margin-top: 1rem;
+}
+#cloud-panel label {
+  display: block;
+  margin: 0.5rem 0;
+}
+#cloud-output {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

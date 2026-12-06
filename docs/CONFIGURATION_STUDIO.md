@@ -26,7 +26,7 @@ The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not include automatic deployment or cloud AI. No real tenant acceptance is implied.
+[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not include automatic deployment. No real tenant acceptance is implied.
 
 ## Maintenance
 
@@ -129,3 +129,35 @@ the canonical validator. Invalid proposals are rejected without applying
 anything. The model is not trusted to choose safe permissions or verify
 IDs. Review the full proposal and structural diff; only an explicit
 confirmation applies it to the draft. Validate again before export.
+
+## Optional cloud assistant (synthetic data only)
+
+The OpenAI Responses API adapter is separately disabled by default. To
+enable it, set `STUDIO_CLOUD_AI_MODEL`, `STUDIO_CLOUD_AI_KEY` and
+`STUDIO_CLOUD_AI_REQUEST_LIMIT` (1 to 10 attempts per Studio process).
+Use an appropriate project API key in the process environment, never the
+browser, a committed file or the policy. Configure provider-side spending
+controls independently. No calls are made until an explicit reviewed request.
+The fixed HTTPS endpoint is `https://api.openai.com/v1/responses` with
+`store: false`, no tools, no retries, no redirects and no local/cloud fallback.
+Provider retention rules still apply. See the [API reference](https://developers.openai.com/api/reference/resources/responses/methods/create).
+
+The cloud panel generates a separate synthetic structure from the validated
+policy. It replaces tenant/account and object IDs, resource/role aliases,
+custom extensions, MIME types, names, globs and column names. It preserves
+the structural grants, constraints and operations, which may themselves be
+sensitive. This transformation is not proof of anonymization or equivalent
+authorization; do not send a structure that is confidential. The preview
+contains the exact synthetic policy data and the instruction is reviewed
+separately. Do not enter real names, IDs, secrets or business information
+in the instruction. No original-to-synthetic mapping is transmitted.
+Only the generated synthetic representation is accepted by the cloud route.
+
+Each attempt consumes one of the configured request slots even if it fails.
+Input policy is limited to 24 KiB, instruction to 4000 characters, output
+to 4096 requested tokens and timeout to 60 seconds. This is a request and
+token bound, not a monetary cap; actual cost depends on the selected model
+and provider pricing. Restarting Studio resets the attempt count.
+Responses are validated and displayed with a structural diff. They are
+never applied to the real draft: translate intended changes manually and
+review locally. Live cloud compatibility has not been tested with a real key.

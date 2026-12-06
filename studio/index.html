@@ -100,6 +100,20 @@
           <pre id="assistant-output"></pre>
           <button id="assistant-apply" type="button" disabled>Apply reviewed proposal to draft</button>
         </details>
+        <details id="cloud-panel" hidden>
+          <summary>Cloud AI (synthetic review only)</summary>
+          <p id="cloud-model"></p>
+          <p>Prepare a separate synthetic copy locally. IDs and custom names are replaced, but policy structure and operations may still be sensitive. This is not a guarantee of anonymity or equivalent permissions. The active policy is never sent or replaced by this panel.</p>
+          <button id="cloud-prepare" type="button">Prepare synthetic copy</button>
+          <label for="cloud-source">Policy data to be sent</label>
+          <textarea id="cloud-source" readonly rows="12"></textarea>
+          <label for="cloud-instruction">Instruction (use fictional aliases only)</label>
+          <textarea id="cloud-instruction" rows="5" maxlength="4000" autocomplete="off"></textarea>
+          <label><input id="cloud-consent" type="checkbox"> I reviewed both inputs, removed sensitive information and consent to sending them to OpenAI. API charges and retention rules may apply.</label>
+          <button id="cloud-run" type="button" disabled>Request cloud proposal</button>
+          <p id="cloud-status" role="status" aria-live="polite"></p>
+          <pre id="cloud-output"></pre>
+        </details>
       </section>
     </main>
   </body>

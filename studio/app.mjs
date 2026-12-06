@@ -1,4 +1,5 @@
 import { createAssistant } from "./assistant.mjs";
+import { createCloudReview } from "./cloud.mjs";
 import { createCsvImport } from "./csv.mjs";
 import { createEditor } from "./editor.mjs";
 import { createReview } from "./review.mjs";
@@ -15,6 +16,7 @@ let validated = null;
 let editor = null;
 let initial = null;
 const review = createReview(() => validated);
+const cloud = createCloudReview(() => validated);
 const assistant = createAssistant(
   () => validated,
   (document) => {
@@ -40,6 +42,7 @@ function invalidate(message = "Not validated.") {
   csv.invalidate();
   review.invalidate();
   assistant.invalidate();
+  cloud.invalidate();
   download.disabled = true;
   openVisual.disabled = !editor || !initial;
   status.textContent = message;
@@ -135,6 +138,7 @@ document.querySelector("#validate").addEventListener("click", async () => {
     csv.enable();
     review.enable();
     assistant.enable();
+    cloud.enable();
     openVisual.disabled = !editor;
     status.textContent = `Valid offline: ${result.resources} resources, ${result.roles} roles. Native permissions not verified.`;
   } catch {
@@ -170,6 +174,7 @@ try {
   if (!response.ok) throw new Error("Catalog unavailable.");
   const catalog = await response.json();
   assistant.configure(catalog.local_assistant_enabled === true);
+  cloud.configure(catalog);
   editor = createEditor(visual, catalog, (document) => {
     initial = document;
     draft.value = JSON.stringify(document, null, 2);
