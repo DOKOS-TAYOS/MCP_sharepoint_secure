@@ -26,7 +26,7 @@ The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include CSV import, simulation, deployment
+[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include simulation, deployment
 automation or AI. No real tenant acceptance is implied.
 
 ## Maintenance
@@ -37,3 +37,28 @@ parser and policy validator. `studio/editor.mjs` edits the file representation
 using browser controls; it is not a second validator.
 `tests/studio.test.mjs` exercises the HTTP boundary.
 Use the normal repository typecheck, lint, formatting and test commands.
+
+## CSV additions
+
+Validate a base policy, then open Import CSV additions. Select a UTF-8 file
+with a header, comma or semicolon delimiter, at most 500 data rows, 32 columns
+and 256 KiB. Map each required field to a distinct column. Exact header matches
+are preselected but can be changed.
+
+- Resources: `alias`, `drive_id`, `item_id`, `kind`; optional `recursive`
+  (true or false).
+- Role rules: `alias`, `resource`, `operations`; optional `extensions`,
+  `max_file_bytes`, `max_rows_per_call`, `columns`. Rows with the same new
+  alias create one role with multiple distinct rules.
+- User or group assignments: `id`, `roles`. Google group import is unsupported.
+
+Use a vertical bar (`|`) to separate multiple operations, extensions, CSV
+columns or role aliases in a cell. Leading and trailing whitespace is removed
+from mapped values; a literal vertical bar in a list item is not supported
+by this import format. Use the advanced editor for such values.
+
+Import resources before roles, and roles before assignments. An existing
+resource, role or identity entry is a conflict, not an update. Unknown
+references and invalid IDs fail canonical validation. No email or name lookup
+is performed. Review the exact additions and confirm before applying them to
+the draft; validate again before export. This does not verify native access.

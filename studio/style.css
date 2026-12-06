@@ -125,3 +125,20 @@ summary {
   cursor: pointer;
   font-weight: 600;
 }
+
+#csv-panel {
+  margin-top: 1rem;
+}
+#csv-panel label,
+#csv-panel select,
+#csv-panel input {
+  display: block;
+  max-width: 100%;
+  margin: 0.5rem 0;
+}
+#csv-preview {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

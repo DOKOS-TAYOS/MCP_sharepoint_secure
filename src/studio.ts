@@ -8,6 +8,7 @@ import {
 import { PolicyConfigError, parsePolicy } from "./config.js";
 import { PLUGIN_DESCRIPTIONS, PLUGIN_NAMES } from "./plugin-catalog.js";
 import { OPERATIONS } from "./policy.js";
+import { parseStudioCsv } from "./studio-csv.js";
 import { parseConfigText } from "./yaml.js";
 
 const MAX_BYTES = 256 * 1024;
@@ -42,6 +43,7 @@ function json(response: ServerResponse, status: number, value: unknown): void {
 async function validate(
   request: IncomingMessage,
   response: ServerResponse,
+  csvDelimiter?: "," | ";",
 ): Promise<void> {
   const declared = request.headers["content-length"];
   if (declared !== undefined && Number(declared) > MAX_BYTES) {
@@ -63,6 +65,10 @@ async function validate(
     const text = new TextDecoder("utf-8", { fatal: true }).decode(
       Buffer.concat(chunks, size),
     );
+    if (csvDelimiter) {
+      json(response, 200, parseStudioCsv(text, csvDelimiter));
+      return;
+    }
     const draft = parseConfigText(text);
     const policy = parsePolicy(draft);
     const document = JSON.stringify(draft, null, 2);
@@ -70,7 +76,7 @@ async function validate(
     parsePolicy(parseConfigText(document));
     json(response, 200, {
       document,
-      provider: policy.provider,
+      provider: policy.provider ?? "microsoft",
       resources: Object.keys(policy.resources).length,
       roles: Object.keys(policy.roles).length,
       native_permissions_verified: false,
@@ -80,7 +86,9 @@ async function validate(
       error:
         error instanceof PolicyConfigError
           ? error.message
-          : "Invalid policy document.",
+          : csvDelimiter
+            ? "Malformed CSV or CSV limits exceeded."
+            : "Invalid policy document.",
     });
   }
 }
@@ -90,6 +98,8 @@ export function createStudioServer(): Server {
     ["/", ["text/html; charset=utf-8", "index.html"]],
     ["/app.mjs", ["text/javascript; charset=utf-8", "app.mjs"]],
     ["/editor.mjs", ["text/javascript; charset=utf-8", "editor.mjs"]],
+    ["/csv.mjs", ["text/javascript; charset=utf-8", "csv.mjs"]],
+    ["/csv-import.mjs", ["text/javascript; charset=utf-8", "csv-import.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);
   const server = createServer(
@@ -110,7 +120,12 @@ export function createStudioServer(): Server {
         json(response, 403, { error: "Local origin required." });
         return;
       }
-      if (request.method === "POST" && request.url === "/api/validate") {
+      if (
+        request.method === "POST" &&
+        ["/api/validate", "/api/csv", "/api/csv-semicolon"].includes(
+          request.url ?? "",
+        )
+      ) {
         if (
           request.headers.origin !== origin ||
           request.headers["content-type"] !== "text/plain;charset=UTF-8"
@@ -120,7 +135,13 @@ export function createStudioServer(): Server {
           });
           return;
         }
-        void validate(request, response);
+        const delimiter =
+          request.url === "/api/csv"
+            ? ","
+            : request.url === "/api/csv-semicolon"
+              ? ";"
+              : undefined;
+        void validate(request, response, delimiter);
         return;
       }
       if (request.method === "GET" && request.url === "/api/catalog") {

@@ -40,6 +40,30 @@
           <button id="export" type="button" disabled>Download validated JSON</button>
         </div>
         <p id="status" role="status" aria-live="polite">Not validated.</p>
+        <details id="csv-panel" hidden>
+          <summary>Import CSV additions</summary>
+          <p>Validate the base policy first. Imports add new entries only. Separate multiple values with |. No identity lookup is performed.</p>
+          <label for="csv-kind">Import type</label>
+          <select id="csv-kind">
+            <option value="resources">Resources</option>
+            <option value="roles">Role rules</option>
+            <option value="users">User assignments</option>
+            <option value="groups">Group assignments</option>
+          </select>
+          <label for="csv-delimiter">Delimiter</label>
+          <select id="csv-delimiter">
+            <option value=",">Comma</option>
+            <option value=";">Semicolon</option>
+          </select>
+          <label for="csv-file">CSV file (UTF-8)</label>
+          <input id="csv-file" type="file" accept=".csv,text/csv">
+          <button id="csv-load" type="button">Load columns</button>
+          <div id="csv-columns"></div>
+          <button id="csv-review" type="button" disabled>Validate and preview additions</button>
+          <p id="csv-status" role="status" aria-live="polite"></p>
+          <pre id="csv-preview"></pre>
+          <button id="csv-apply" type="button" disabled>Apply reviewed additions</button>
+        </details>
       </section>
     </main>
   </body>
