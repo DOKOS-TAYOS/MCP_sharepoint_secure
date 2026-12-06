@@ -228,13 +228,17 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
 
   await edit("#visual input", "11111111-1111-1111-1111-111111111111");
   await edit("#visual select", "Restrictions");
-  await evaluate('document.querySelector("#visual input[type=checkbox]").click()');
+  await evaluate(
+    'document.querySelector("#visual input[type=checkbox]").click()',
+  );
   await edit("#visual textarea", "reports");
   await click("validate");
   await wait('!document.querySelector("#export").disabled');
   await edit("#visual textarea", "");
   await click("validate");
-  await wait('document.querySelector("#status").textContent.includes("nonempty")');
+  await wait(
+    'document.querySelector("#status").textContent.includes("nonempty")',
+  );
   assert.equal(await disabled("export"), true);
   const allow = await evaluate(
     'JSON.parse(document.querySelector("#draft").value).restrictions.resources.allow',

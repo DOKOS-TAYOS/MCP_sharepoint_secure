@@ -206,7 +206,9 @@ export function createEditor(root, catalog, onChange) {
     check(parent, `Configure ${label}`, enabled, (value) => {
       if (
         !value &&
-        !window.confirm("Remove this filter? This may expand configured access.")
+        !window.confirm(
+          "Remove this filter? This may expand configured access.",
+        )
       ) {
         render();
         return;
@@ -386,9 +388,15 @@ export function createEditor(root, catalog, onChange) {
           ? ["allow", "deny", "allow_glob", "deny_glob"]
           : ["allow", "deny"];
       for (const filter of filters) {
-        optionalList(card, `${filter} (one per line)`, selection, filter, () => {
-          update(key, Object.keys(selection).length ? selection : undefined);
-        });
+        optionalList(
+          card,
+          `${filter} (one per line)`,
+          selection,
+          filter,
+          () => {
+            update(key, Object.keys(selection).length ? selection : undefined);
+          },
+        );
       }
     }
     const card = group(parent, "Sharing");
