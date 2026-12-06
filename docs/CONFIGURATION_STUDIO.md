@@ -20,6 +20,8 @@ Imported policies must validate before visual editing; conversion to JSON
 preserves configuration values, not YAML comments or formatting. Incomplete
 visual drafts can be edited but cannot be exported until validated.
 Removing a resource or role does not silently delete references to it.
+Clearing a configured filter list leaves an invalid empty list. Explicitly
+remove the filter, with confirmation, if you intend to change its scope.
 Validate the draft and download JSON. The canonical policy parser
 checks the draft and the exported document; any edit invalidates export.
 The original file is not overwritten. Use a separate deployment review before

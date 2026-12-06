@@ -187,7 +187,8 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   await wait('!document.querySelector("#csv-apply").disabled');
   const resources = () =>
     evaluate('JSON.parse(document.querySelector("#draft").value).resources');
-  const disabled = (id) => evaluate(`document.getElementById("${id}").disabled`);
+  const disabled = (id) =>
+    evaluate(`document.getElementById("${id}").disabled`);
   const hidden = (id) => evaluate(`document.getElementById("${id}").hidden`);
   assert.deepEqual(await resources(), {});
   await evaluate("window.confirm = () => false");
@@ -224,6 +225,21 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   await edit("#visual input", "");
   assert.equal(await disabled("export"), true);
   assert.equal(await hidden("assistant-panel"), true);
+
+  await edit("#visual input", "11111111-1111-1111-1111-111111111111");
+  await edit("#visual select", "Restrictions");
+  await evaluate('document.querySelector("#visual input[type=checkbox]").click()');
+  await edit("#visual textarea", "reports");
+  await click("validate");
+  await wait('!document.querySelector("#export").disabled');
+  await edit("#visual textarea", "");
+  await click("validate");
+  await wait('document.querySelector("#status").textContent.includes("nonempty")');
+  assert.equal(await disabled("export"), true);
+  const allow = await evaluate(
+    'JSON.parse(document.querySelector("#draft").value).restrictions.resources.allow',
+  );
+  assert.deepEqual(allow, []);
   assert.match(
     await evaluate('document.querySelector("#template-output").textContent'),
     /ENTRA_CLIENT_SECRET_FILE=/,

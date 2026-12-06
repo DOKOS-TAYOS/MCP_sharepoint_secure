@@ -200,6 +200,30 @@ export function createEditor(root, catalog, onChange) {
     }));
   }
 
+  // Empty configured lists are invalid, not equivalent to absent filters.
+  function optionalList(parent, label, object, key, update) {
+    const enabled = Object.hasOwn(object, key);
+    check(parent, `Configure ${label}`, enabled, (value) => {
+      if (
+        !value &&
+        !window.confirm("Remove this filter? This may expand configured access.")
+      ) {
+        render();
+        return;
+      }
+      if (value) object[key] = [];
+      else delete object[key];
+      update();
+      render();
+    });
+    if (enabled) {
+      listField(parent, label, object[key], (values) => {
+        object[key] = values;
+        update();
+      });
+    }
+  }
+
   function ruleEditor(parent, rule, index, rules) {
     const card = group(parent, `Rule ${index + 1}`);
     field(
@@ -231,14 +255,12 @@ export function createEditor(root, catalog, onChange) {
         },
       );
     }
-    listField(
+    optionalList(
       card,
       "Extensions (one per line, no dot)",
-      rule.extensions,
-      (values) => {
-        optional(rule, "extensions", values);
-        changed();
-      },
+      rule,
+      "extensions",
+      changed,
     );
     const constraints = rule.constraints ?? {};
     const updateLimit = (key, value) => {
@@ -364,15 +386,9 @@ export function createEditor(root, catalog, onChange) {
           ? ["allow", "deny", "allow_glob", "deny_glob"]
           : ["allow", "deny"];
       for (const filter of filters) {
-        listField(
-          card,
-          `${filter} (one per line)`,
-          selection[filter],
-          (values) => {
-            optional(selection, filter, values);
-            update(key, Object.keys(selection).length ? selection : undefined);
-          },
-        );
+        optionalList(card, `${filter} (one per line)`, selection, filter, () => {
+          update(key, Object.keys(selection).length ? selection : undefined);
+        });
       }
     }
     const card = group(parent, "Sharing");
@@ -401,14 +417,12 @@ export function createEditor(root, catalog, onChange) {
     );
     if (restrictions.sharing) {
       const sharing = restrictions.sharing;
-      listField(
+      optionalList(
         card,
         "Exception resource aliases (one per line)",
-        sharing.exceptions,
-        (values) => {
-          optional(sharing, "exceptions", values);
-          update("sharing", sharing);
-        },
+        sharing,
+        "exceptions",
+        () => update("sharing", sharing),
       );
     }
   }
