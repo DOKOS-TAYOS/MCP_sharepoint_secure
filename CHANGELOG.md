@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh affected Debian runtime packages in the pinned container base and remove the unused bundled npm CLI from the final runtime filesystem after locked production dependencies are installed. Application dependency pins and Node.js version are unchanged.
+
 - Add an opt-in trusted plugin registry with separately authorized text statistics, CSV validation and offline CSV append preview. Add administrator plugin inventory and offline diagnostics, a complete example and an extension guide. Tighten Google sharing classification when ancestor evidence is incomplete.
 
 - Extract the common provider reader and read-only MCP tool registration. Add a single-account Google Drive local pilot using the official stateless Drive MCP, read-only OAuth/PKCE, verified ancestry and conservative sharing classification. Live Google verification and remote multi-user authentication remain pending.
