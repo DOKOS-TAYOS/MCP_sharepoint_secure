@@ -318,7 +318,8 @@ export function createEditor(root, catalog, onChange) {
           changed();
         },
         operationHelp[operation] ??
-          catalog.plugins.find((plugin) => plugin.name === operation)?.description,
+          catalog.plugins.find((plugin) => plugin.name === operation)
+            ?.description,
       );
     }
     optionalList(
