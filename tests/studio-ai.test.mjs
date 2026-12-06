@@ -94,7 +94,10 @@ test("loopback assistant returns validated proposals and rejects unsafe response
   finish = "length";
   await assert.rejects(ask(request));
   finish = "stop";
-  raw = JSON.stringify(policy).replace('"version":1', '"version":1,"version":1');
+  raw = JSON.stringify(policy).replace(
+    '"version":1',
+    '"version":1,"version":1',
+  );
   await assert.rejects(ask(request));
   raw = undefined;
   assert.deepEqual((await ask(request)).changes, []);

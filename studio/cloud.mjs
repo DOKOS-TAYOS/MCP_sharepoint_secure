@@ -9,6 +9,8 @@ export function createCloudReview(getBase) {
   const output = document.querySelector("#cloud-output");
   const model = document.querySelector("#cloud-model");
   let enabled = false;
+  let remaining = 0;
+  let modelName = "";
   let generation = 0;
   let pending = false;
   let synthetic = null;
@@ -17,7 +19,12 @@ export function createCloudReview(getBase) {
     panel.hidden = !enabled || !getBase();
     prepare.disabled = pending;
     run.disabled =
-      pending || !synthetic || !consent.checked || !instruction.value.trim();
+      pending ||
+      remaining < 1 ||
+      !synthetic ||
+      !consent.checked ||
+      !instruction.value.trim();
+    model.textContent = `OpenAI API: ${modelName}. Remaining requests: ${remaining}.`;
   }
 
   function clearProposal() {
@@ -72,7 +79,15 @@ export function createCloudReview(getBase) {
   consent.addEventListener("change", controls);
   run.addEventListener("click", async () => {
     const base = getBase();
-    if (!enabled || !base || !synthetic || !consent.checked || pending) return;
+    if (
+      !enabled ||
+      !base ||
+      !synthetic ||
+      !consent.checked ||
+      pending ||
+      remaining < 1
+    )
+      return;
     clearProposal();
     const current = generation;
     pending = true;
@@ -83,6 +98,7 @@ export function createCloudReview(getBase) {
         "/api/cloud",
         JSON.stringify({ policy: synthetic, instruction: instruction.value }),
       );
+      remaining = result.remaining;
       if (generation !== current || getBase() !== base) return;
       output.textContent = JSON.stringify(
         {
@@ -96,6 +112,16 @@ export function createCloudReview(getBase) {
     } catch (error) {
       if (generation === current) status.textContent = error.message;
     } finally {
+      // A failed attempt can still consume the server-side budget.
+      try {
+        const response = await fetch("/api/catalog");
+        if (!response.ok) throw new Error("Catalog unavailable.");
+        const catalog = await response.json();
+        remaining = catalog.cloud_remaining ?? 0;
+      } catch {
+        // Fail closed until the budget can be established on reload.
+        remaining = 0;
+      }
       pending = false;
       controls();
     }
@@ -105,7 +131,8 @@ export function createCloudReview(getBase) {
     configure(catalog) {
       enabled = catalog.cloud_assistant_enabled === true;
       if (enabled) {
-        model.textContent = `OpenAI API: ${catalog.cloud_model}. Initial remaining requests: ${catalog.cloud_remaining}.`;
+        modelName = catalog.cloud_model;
+        remaining = catalog.cloud_remaining ?? 0;
       }
       controls();
     },

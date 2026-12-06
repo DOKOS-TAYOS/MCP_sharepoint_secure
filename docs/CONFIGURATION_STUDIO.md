@@ -169,7 +169,8 @@ review locally. Live cloud compatibility has not been tested with a real key.
 Linux CI runs a headless Chrome smoke test using only Node's built-in
 WebSocket and the installed browser, without adding dependencies. It covers
 visual editing, validation invalidation, CSV review and confirmation,
-simulation, a mocked local-model proposal and template availability. Run
+simulation, mocked local and cloud proposals, consent, request-budget
+exhaustion and template availability. Run
 `node --test scripts/studio-browser.mjs` after building; set `CHROME_BIN` if
 the browser executable is not named google-chrome. Use synthetic data only.
 

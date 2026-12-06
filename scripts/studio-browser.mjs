@@ -167,8 +167,44 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     );
   });
   const modelPort = await listen(model, t);
+  let cloudCalls = 0;
   const studio = await listen(
-    createStudioServer({ port: modelPort, model: "fixture" }),
+    createStudioServer(
+      { port: modelPort, model: "fixture" },
+      { model: "fixture", key: "fictional-test-key", requestLimit: 1 },
+      async (url, init) => {
+        cloudCalls++;
+        assert.equal(url, "https://api.openai.com/v1/responses");
+        const input = JSON.parse(JSON.parse(init.body).input);
+        assert.equal(
+          input.current_policy.tenant_id,
+          "00000000-0000-4000-8000-000000000001",
+        );
+        assert.ok(
+          Object.hasOwn(input.current_policy.resources, "resource_00001"),
+        );
+        assert.equal(
+          Object.hasOwn(input.current_policy.resources, "reports"),
+          false,
+        );
+        return Response.json({
+          status: "completed",
+          output: [
+            {
+              type: "message",
+              status: "completed",
+              role: "assistant",
+              content: [
+                {
+                  type: "output_text",
+                  text: JSON.stringify(input.current_policy),
+                },
+              ],
+            },
+          ],
+        });
+      },
+    ),
     t,
   );
   const { command, evaluate } = await browserSession(directory, t);
@@ -195,7 +231,7 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
   await wait('!document.querySelector("#export").disabled');
   assert.equal(
     await evaluate('document.querySelector("#cloud-panel").hidden'),
-    true,
+    false,
   );
 
   const { root } = await command("DOM.getDocument");
@@ -234,6 +270,27 @@ test("Studio browser edits, validates, previews and applies only confirmed chang
     2,
   );
   assert.equal(await hidden("assistant-panel"), false);
+
+  await click("cloud-prepare");
+  await wait(
+    'document.querySelector("#cloud-source").value.includes("resource_00001")',
+  );
+  await edit("#cloud-instruction", "Review fictional rules.");
+  assert.equal(await disabled("cloud-run"), true);
+  await click("cloud-run");
+  assert.equal(cloudCalls, 0);
+  await click("cloud-consent");
+  await click("cloud-run");
+  await wait(
+    'document.querySelector("#cloud-output").textContent.includes("synthetic_proposal")',
+  );
+  await wait(
+    'document.querySelector("#cloud-model").textContent.includes("Remaining requests: 0")',
+  );
+  assert.equal(cloudCalls, 1);
+  assert.deepEqual(Object.keys(await resources()), ["reports"]);
+  await click("cloud-consent");
+  assert.equal(await disabled("cloud-run"), true);
 
   await edit("#assistant-instruction", "Add one fictional file.");
   await click("assistant-consent");

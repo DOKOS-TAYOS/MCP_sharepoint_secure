@@ -106,8 +106,11 @@ async function handleRoute(
 export function createStudioServer(
   settings?: LocalAiSettings,
   cloudSettings?: CloudAiSettings,
+  cloudTransport: typeof fetch = fetch,
 ): Server {
-  const cloud = cloudSettings ? createCloudAssistant(cloudSettings) : undefined;
+  const cloud = cloudSettings
+    ? createCloudAssistant(cloudSettings, cloudTransport)
+    : undefined;
   const assistant = settings ? createLocalAssistant(settings) : undefined;
   const invalid = "Invalid policy document.";
   const csvError = "Malformed CSV or CSV limits exceeded.";
