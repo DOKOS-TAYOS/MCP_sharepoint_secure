@@ -89,6 +89,17 @@
           <pre id="template-output"></pre>
           <button id="template-download" type="button">Download template</button>
         </details>
+        <details id="assistant-panel" hidden>
+          <summary>Local AI proposal</summary>
+          <p>Optional: sends the complete validated policy and your instruction to the configured local model at 127.0.0.1. The model service may log data. No cloud fallback. Never enter credentials.</p>
+          <label for="assistant-instruction">Requested policy changes</label>
+          <textarea id="assistant-instruction" rows="5" maxlength="4000" autocomplete="off"></textarea>
+          <label><input id="assistant-consent" type="checkbox"> I reviewed the draft and instruction and authorize this local model request.</label>
+          <button id="assistant-run" type="button" disabled>Request proposal</button>
+          <p id="assistant-status" role="status" aria-live="polite"></p>
+          <pre id="assistant-output"></pre>
+          <button id="assistant-apply" type="button" disabled>Apply reviewed proposal to draft</button>
+        </details>
       </section>
     </main>
   </body>

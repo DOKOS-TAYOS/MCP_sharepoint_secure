@@ -1,3 +1,4 @@
+import { createAssistant } from "./assistant.mjs";
 import { createCsvImport } from "./csv.mjs";
 import { createEditor } from "./editor.mjs";
 import { createReview } from "./review.mjs";
@@ -14,6 +15,12 @@ let validated = null;
 let editor = null;
 let initial = null;
 const review = createReview(() => validated);
+const assistant = createAssistant(() => validated, (document) => {
+  initial = JSON.parse(document);
+  draft.value = document;
+  invalidate("Assistant proposal applied. Validate again before export.");
+  showVisual(initial);
+});
 const csv = createCsvImport(
   () => validated,
   (document) => {
@@ -29,6 +36,7 @@ function invalidate(message = "Not validated.") {
   validated = null;
   csv.invalidate();
   review.invalidate();
+  assistant.invalidate();
   download.disabled = true;
   openVisual.disabled = !editor || !initial;
   status.textContent = message;
@@ -123,6 +131,7 @@ document.querySelector("#validate").addEventListener("click", async () => {
     download.disabled = false;
     csv.enable();
     review.enable();
+    assistant.enable();
     openVisual.disabled = !editor;
     status.textContent = `Valid offline: ${result.resources} resources, ${result.roles} roles. Native permissions not verified.`;
   } catch {
@@ -156,7 +165,9 @@ starter(false);
 try {
   const response = await fetch("/api/catalog");
   if (!response.ok) throw new Error("Catalog unavailable.");
-  editor = createEditor(visual, await response.json(), (document) => {
+  const catalog = await response.json();
+  assistant.configure(catalog.local_assistant_enabled === true);
+  editor = createEditor(visual, catalog, (document) => {
     initial = document;
     draft.value = JSON.stringify(document, null, 2);
     invalidate();

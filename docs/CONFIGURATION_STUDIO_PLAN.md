@@ -30,4 +30,4 @@ Each increment must be usable independently, reviewed against its security bound
 
 ## Status
 
-Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increments 4 and 5 add offline grant review, simulation, structural diff, fictional deployment templates and an external assistant guide; current-head CI and browser acceptance are pending. See [the preview guide](CONFIGURATION_STUDIO.md). Later increments are proposals, not implemented features.
+Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increments 5 and 6 add fictional deployment templates, an external assistant guide and opt-in loopback AI proposals; current-head CI, browser acceptance and live local-model acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). Later increments are proposals, not implemented features.

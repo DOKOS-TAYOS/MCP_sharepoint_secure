@@ -8,6 +8,7 @@ import {
 import { PolicyConfigError, parsePolicy } from "./config.js";
 import { PLUGIN_DESCRIPTIONS, PLUGIN_NAMES } from "./plugin-catalog.js";
 import { OPERATIONS } from "./policy.js";
+import { createLocalAssistant, type LocalAiSettings } from "./studio-ai.js";
 import { parseStudioCsv } from "./studio-csv.js";
 import { reviewStudioPolicy } from "./studio-review.js";
 import { parseConfigText } from "./yaml.js";
@@ -46,6 +47,7 @@ async function validate(
   response: ServerResponse,
   csvDelimiter?: "," | ";",
   review = false,
+  assistant?: ReturnType<typeof createLocalAssistant>,
 ): Promise<void> {
   const declared = request.headers["content-length"];
   if (declared !== undefined && Number(declared) > MAX_BYTES) {
@@ -71,6 +73,10 @@ async function validate(
       json(response, 200, parseStudioCsv(text, csvDelimiter));
       return;
     }
+    if (assistant) {
+      json(response, 200, await assistant(text));
+      return;
+    }
     if (review) {
       json(response, 200, reviewStudioPolicy(text));
       return;
@@ -90,7 +96,9 @@ async function validate(
   } catch (error) {
     json(response, 400, {
       error:
-        error instanceof PolicyConfigError
+        assistant
+          ? "Local assistant unavailable or proposal rejected. Check local settings and use a smaller draft."
+          : error instanceof PolicyConfigError
           ? error.message
           : csvDelimiter
             ? "Malformed CSV or CSV limits exceeded."
@@ -99,7 +107,8 @@ async function validate(
   }
 }
 
-export function createStudioServer(): Server {
+export function createStudioServer(settings?: LocalAiSettings): Server {
+  const assistant = settings ? createLocalAssistant(settings) : undefined;
   const assets = new Map([
     ["/", ["text/html; charset=utf-8", "index.html"]],
     ["/app.mjs", ["text/javascript; charset=utf-8", "app.mjs"]],
@@ -107,6 +116,7 @@ export function createStudioServer(): Server {
     ["/csv.mjs", ["text/javascript; charset=utf-8", "csv.mjs"]],
     ["/review.mjs", ["text/javascript; charset=utf-8", "review.mjs"]],
     ["/templates.mjs", ["text/javascript; charset=utf-8", "templates.mjs"]],
+    ["/assistant.mjs", ["text/javascript; charset=utf-8", "assistant.mjs"]],
     ["/csv-import.mjs", ["text/javascript; charset=utf-8", "csv-import.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);
@@ -135,6 +145,7 @@ export function createStudioServer(): Server {
           "/api/csv",
           "/api/csv-semicolon",
           "/api/review",
+          "/api/assistant",
         ].includes(request.url ?? "")
       ) {
         if (
@@ -144,6 +155,10 @@ export function createStudioServer(): Server {
           json(response, 403, {
             error: "Same-origin policy request required.",
           });
+          return;
+        }
+        if (request.url === "/api/assistant" && !assistant) {
+          json(response, 403, { error: "Local assistant is disabled." });
           return;
         }
         const delimiter =
@@ -157,12 +172,14 @@ export function createStudioServer(): Server {
           response,
           delimiter,
           request.url === "/api/review",
+          request.url === "/api/assistant" ? assistant : undefined,
         );
         return;
       }
       if (request.method === "GET" && request.url === "/api/catalog") {
         json(response, 200, {
           operations: OPERATIONS,
+          local_assistant_enabled: assistant !== undefined,
           plugins: PLUGIN_NAMES.map((name) => ({
             name,
             description: PLUGIN_DESCRIPTIONS[name],

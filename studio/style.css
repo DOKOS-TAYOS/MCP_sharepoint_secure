@@ -184,3 +184,17 @@ summary {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#assistant-panel {
+  margin-top: 1rem;
+}
+#assistant-panel label {
+  display: block;
+  margin: 0.5rem 0;
+}
+#assistant-output {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
