@@ -14,19 +14,26 @@ Use a trusted local machine and browser. Do not expose the port through a proxy
 or container port mapping. Do not enter credentials; keep policies private.
 
 Start from an empty deny-all draft or import a UTF-8 YAML/JSON policy.
-Edit the draft, validate it and download JSON. The canonical policy parser
+Use the visual sections to edit identities, resources, role rules, assignments,
+restrictions and installed plugins, or use the advanced YAML/JSON editor.
+Imported policies must validate before visual editing; conversion to JSON
+preserves configuration values, not YAML comments or formatting. Incomplete
+visual drafts can be edited but cannot be exported until validated.
+Removing a resource or role does not silently delete references to it.
+Validate the draft and download JSON. The canonical policy parser
 checks the draft and the exported document; any edit invalidates export.
 The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This first increment
-does not yet include visual rule editing, CSV import, simulation, deployment
+[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include CSV import, simulation, deployment
 automation or AI. No real tenant acceptance is implied.
 
 ## Maintenance
 
 `src/studio-main.ts` launches a loopback-only process.
 `src/studio.ts` serves the fixed assets in `studio/` and calls the existing
-parser and policy validator. `tests/studio.test.mjs` exercises the HTTP boundary.
+parser and policy validator. `studio/editor.mjs` edits the file representation
+using browser controls; it is not a second validator.
+`tests/studio.test.mjs` exercises the HTTP boundary.
 Use the normal repository typecheck, lint, formatting and test commands.

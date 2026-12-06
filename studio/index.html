@@ -25,9 +25,16 @@
         <p>This editor checks configured policy only. It cannot verify native access or change a running server.</p>
       </aside>
       <section>
-        <h2><label for="draft">Policy draft</label></h2>
-        <p>Replace the fictional identity with your actual provider identifier. Resources, roles, assignments and optional restrictions remain editable here.</p>
-        <textarea id="draft" rows="22" spellcheck="false" autocomplete="off"></textarea>
+        <h2>Policy draft</h2>
+        <p>Use visual controls or the advanced editor. All changes remain in the draft until you export a validated policy.</p>
+        <button id="visual-open" type="button" disabled>Open visual editor</button>
+        <div id="visual" hidden></div>
+        <details id="raw" open>
+          <summary>Advanced YAML / JSON editor</summary>
+          <p>Opening the visual editor converts a validated YAML document to JSON; comments and formatting are not preserved.</p>
+          <label for="draft">Policy document</label>
+          <textarea id="draft" rows="22" spellcheck="false" autocomplete="off"></textarea>
+        </details>
         <div class="actions">
           <button id="validate" type="button">Validate policy</button>
           <button id="export" type="button" disabled>Download validated JSON</button>

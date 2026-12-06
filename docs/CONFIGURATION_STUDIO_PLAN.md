@@ -30,4 +30,4 @@ Each increment must be usable independently, reviewed against its security bound
 
 ## Status
 
-Increment 1 is implemented on the development branch; CI and browser acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). Increment 2 is the next development target after validation. Later increments are proposals, not implemented features.
+Increments 1 and 2 have initial implementations on the development branch; CI and browser acceptance must be confirmed. See [the preview guide](CONFIGURATION_STUDIO.md). Increment 3 is the next development target after validation. Later increments are proposals, not implemented features.

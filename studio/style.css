@@ -84,3 +84,44 @@ button:disabled {
     padding: 0.75rem;
   }
 }
+
+#visual,
+#raw {
+  margin-top: 1rem;
+}
+#visual label {
+  display: block;
+  margin-bottom: 0.8rem;
+}
+#visual input:not([type="checkbox"]),
+#visual select {
+  display: block;
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #8799a9;
+  border-radius: 0.25rem;
+}
+#visual fieldset {
+  min-width: 0;
+  margin: 0.8rem 0;
+  padding: 1rem;
+  border: 1px solid #d5dfe8;
+  border-radius: 0.35rem;
+}
+#visual legend {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#visual .check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+#visual button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}

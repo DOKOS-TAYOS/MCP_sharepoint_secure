@@ -1,46 +1,78 @@
+import { createEditor } from "./editor.mjs";
+
 const draft = document.querySelector("#draft");
 const status = document.querySelector("#status");
 const download = document.querySelector("#export");
+const visual = document.querySelector("#visual");
+const openVisual = document.querySelector("#visual-open");
+const raw = document.querySelector("#raw");
 let revision = 0;
 let validated = null;
+let editor = null;
+let initial = null;
 
 function invalidate(message = "Not validated.") {
   revision += 1;
   validated = null;
   download.disabled = true;
+  openVisual.disabled = !editor || !initial;
   status.textContent = message;
+}
+
+function hideVisual() {
+  visual.hidden = true;
+  raw.open = true;
+}
+
+function showVisual(document) {
+  if (!editor) return;
+  editor.load(document);
+  visual.hidden = false;
+  raw.open = false;
 }
 
 function starter(google) {
   const identity = google
     ? { version: 2, provider: "google_drive", account_id: "" }
     : { version: 1, tenant_id: "" };
-  draft.value = JSON.stringify(
-    {
-      ...identity,
-      default: "deny",
-      resources: {},
-      roles: {},
-      assignments: { users: {}, groups: {} },
-    },
-    null,
-    2,
-  );
+  initial = {
+    ...identity,
+    default: "deny",
+    resources: {},
+    roles: {},
+    assignments: { users: {}, groups: {} },
+  };
+  draft.value = JSON.stringify(initial, null, 2);
   invalidate("Enter the provider identity, then validate.");
+  showVisual(initial);
+}
+
+function replaceDraft(google) {
+  if (draft.value && !window.confirm("Replace the current policy draft?"))
+    return;
+  starter(google);
 }
 
 document.querySelector("#microsoft").addEventListener("click", () => {
-  starter(false);
+  replaceDraft(false);
 });
 document.querySelector("#google").addEventListener("click", () => {
-  starter(true);
+  replaceDraft(true);
 });
-draft.addEventListener("input", () => invalidate());
+draft.addEventListener("input", () => {
+  initial = null;
+  hideVisual();
+  invalidate();
+});
 
 document.querySelector("#import").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
+  if (draft.value && !window.confirm("Replace the current policy draft?"))
+    return;
+  initial = null;
+  hideVisual();
   invalidate("Reading policy...");
   const pending = revision;
   try {
@@ -50,7 +82,7 @@ document.querySelector("#import").addEventListener("change", async (event) => {
     );
     if (revision !== pending) return;
     draft.value = text;
-    invalidate("Imported. Review and validate before export.");
+    invalidate("Imported. Validate to open the visual editor.");
   } catch {
     if (revision === pending) invalidate("Cannot import this policy file.");
   }
@@ -74,10 +106,20 @@ document.querySelector("#validate").addEventListener("click", async () => {
     }
     validated = { text, document: result.document };
     download.disabled = false;
+    openVisual.disabled = !editor;
     status.textContent = `Valid offline: ${result.resources} resources, ${result.roles} roles. Native permissions not verified.`;
   } catch {
     if (revision === pending) invalidate("Validation unavailable.");
   }
+});
+
+openVisual.addEventListener("click", () => {
+  const document = validated ? JSON.parse(validated.document) : initial;
+  if (!document) return;
+  initial = document;
+  draft.value = JSON.stringify(document, null, 2);
+  invalidate("Review the visual draft, then validate before export.");
+  showVisual(document);
 });
 
 download.addEventListener("click", () => {
@@ -93,3 +135,16 @@ download.addEventListener("click", () => {
 });
 
 starter(false);
+try {
+  const response = await fetch("/api/catalog");
+  if (!response.ok) throw new Error("Catalog unavailable.");
+  editor = createEditor(visual, await response.json(), (document) => {
+    initial = document;
+    draft.value = JSON.stringify(document, null, 2);
+    invalidate();
+  });
+  openVisual.disabled = !initial && !validated;
+  if (initial) showVisual(initial);
+} catch {
+  // The advanced editor remains usable even if the visual catalog fails.
+}

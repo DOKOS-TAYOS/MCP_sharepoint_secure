@@ -6,6 +6,8 @@ import {
   type ServerResponse,
 } from "node:http";
 import { PolicyConfigError, parsePolicy } from "./config.js";
+import { PLUGIN_DESCRIPTIONS, PLUGIN_NAMES } from "./plugin-catalog.js";
+import { OPERATIONS } from "./policy.js";
 import { parseConfigText } from "./yaml.js";
 
 const MAX_BYTES = 256 * 1024;
@@ -87,6 +89,7 @@ export function createStudioServer(): Server {
   const assets = new Map([
     ["/", ["text/html; charset=utf-8", "index.html"]],
     ["/app.mjs", ["text/javascript; charset=utf-8", "app.mjs"]],
+    ["/editor.mjs", ["text/javascript; charset=utf-8", "editor.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);
   const server = createServer(
@@ -118,6 +121,16 @@ export function createStudioServer(): Server {
           return;
         }
         void validate(request, response);
+        return;
+      }
+      if (request.method === "GET" && request.url === "/api/catalog") {
+        json(response, 200, {
+          operations: OPERATIONS,
+          plugins: PLUGIN_NAMES.map((name) => ({
+            name,
+            description: PLUGIN_DESCRIPTIONS[name],
+          })),
+        });
         return;
       }
       const asset = [...assets].find(([path]) => path === request.url)?.[1];
