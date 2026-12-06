@@ -142,3 +142,35 @@ summary {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#review-panel {
+  margin-top: 1rem;
+}
+#review-panel label,
+#review-panel input {
+  display: block;
+  max-width: 100%;
+  margin: 0.5rem 0;
+}
+#review-grants {
+  overflow: auto;
+  max-height: 28rem;
+}
+#review-grants table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.8rem 0;
+}
+#review-grants th,
+#review-grants td {
+  border: 1px solid #d5dfe8;
+  text-align: left;
+  padding: 0.4rem;
+  overflow-wrap: anywhere;
+}
+#review-output {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

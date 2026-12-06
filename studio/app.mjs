@@ -1,5 +1,6 @@
 import { createCsvImport } from "./csv.mjs";
 import { createEditor } from "./editor.mjs";
+import { createReview } from "./review.mjs";
 
 const draft = document.querySelector("#draft");
 const status = document.querySelector("#status");
@@ -11,6 +12,7 @@ let revision = 0;
 let validated = null;
 let editor = null;
 let initial = null;
+const review = createReview(() => validated);
 const csv = createCsvImport(
   () => validated,
   (document) => {
@@ -25,6 +27,7 @@ function invalidate(message = "Not validated.") {
   revision += 1;
   validated = null;
   csv.invalidate();
+  review.invalidate();
   download.disabled = true;
   openVisual.disabled = !editor || !initial;
   status.textContent = message;
@@ -118,6 +121,7 @@ document.querySelector("#validate").addEventListener("click", async () => {
     validated = { text, document: result.document };
     download.disabled = false;
     csv.enable();
+    review.enable();
     openVisual.disabled = !editor;
     status.textContent = `Valid offline: ${result.resources} resources, ${result.roles} roles. Native permissions not verified.`;
   } catch {

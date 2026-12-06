@@ -64,6 +64,19 @@
           <pre id="csv-preview"></pre>
           <button id="csv-apply" type="button" disabled>Apply reviewed additions</button>
         </details>
+        <details id="review-panel" hidden>
+          <summary>Review grants, simulate access and compare policies</summary>
+          <p>Configured rules are not effective native permissions. Scenario facts are hypothetical. Microsoft sharing is not verified by the live adapter; writes are disabled.</p>
+          <button id="review-example" type="button">Prepare example scenario</button>
+          <label for="review-scenario">Optional scenario JSON (identity, target, operation, row_count)</label>
+          <textarea id="review-scenario" rows="12" spellcheck="false" autocomplete="off"></textarea>
+          <label for="review-baseline">Optional previous policy (YAML / JSON)</label>
+          <input id="review-baseline" type="file" accept=".yaml,.yml,.json">
+          <button id="review-run" type="button">Run offline review</button>
+          <p id="review-status" role="status" aria-live="polite"></p>
+          <div id="review-grants"></div>
+          <pre id="review-output"></pre>
+        </details>
       </section>
     </main>
   </body>

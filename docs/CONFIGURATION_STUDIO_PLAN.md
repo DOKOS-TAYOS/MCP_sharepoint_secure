@@ -30,4 +30,4 @@ Each increment must be usable independently, reviewed against its security bound
 
 ## Status
 
-Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 has an initial additive CSV import implementation; current-head CI and browser acceptance are pending. See [the preview guide](CONFIGURATION_STUDIO.md). Increment 4 follows verification. Later increments are proposals, not implemented features.
+Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 adds offline grant review, simulation and structural diff; current-head CI and browser acceptance are pending. See [the preview guide](CONFIGURATION_STUDIO.md). Later increments are proposals, not implemented features.

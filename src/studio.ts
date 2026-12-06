@@ -9,6 +9,7 @@ import { PolicyConfigError, parsePolicy } from "./config.js";
 import { PLUGIN_DESCRIPTIONS, PLUGIN_NAMES } from "./plugin-catalog.js";
 import { OPERATIONS } from "./policy.js";
 import { parseStudioCsv } from "./studio-csv.js";
+import { reviewStudioPolicy } from "./studio-review.js";
 import { parseConfigText } from "./yaml.js";
 
 const MAX_BYTES = 256 * 1024;
@@ -44,6 +45,7 @@ async function validate(
   request: IncomingMessage,
   response: ServerResponse,
   csvDelimiter?: "," | ";",
+  review = false,
 ): Promise<void> {
   const declared = request.headers["content-length"];
   if (declared !== undefined && Number(declared) > MAX_BYTES) {
@@ -67,6 +69,10 @@ async function validate(
     );
     if (csvDelimiter) {
       json(response, 200, parseStudioCsv(text, csvDelimiter));
+      return;
+    }
+    if (review) {
+      json(response, 200, reviewStudioPolicy(text));
       return;
     }
     const draft = parseConfigText(text);
@@ -99,6 +105,7 @@ export function createStudioServer(): Server {
     ["/app.mjs", ["text/javascript; charset=utf-8", "app.mjs"]],
     ["/editor.mjs", ["text/javascript; charset=utf-8", "editor.mjs"]],
     ["/csv.mjs", ["text/javascript; charset=utf-8", "csv.mjs"]],
+    ["/review.mjs", ["text/javascript; charset=utf-8", "review.mjs"]],
     ["/csv-import.mjs", ["text/javascript; charset=utf-8", "csv-import.mjs"]],
     ["/style.css", ["text/css; charset=utf-8", "style.css"]],
   ] as const);
@@ -122,9 +129,12 @@ export function createStudioServer(): Server {
       }
       if (
         request.method === "POST" &&
-        ["/api/validate", "/api/csv", "/api/csv-semicolon"].includes(
-          request.url ?? "",
-        )
+        [
+          "/api/validate",
+          "/api/csv",
+          "/api/csv-semicolon",
+          "/api/review",
+        ].includes(request.url ?? "")
       ) {
         if (
           request.headers.origin !== origin ||
@@ -141,7 +151,7 @@ export function createStudioServer(): Server {
             : request.url === "/api/csv-semicolon"
               ? ";"
               : undefined;
-        void validate(request, response, delimiter);
+        void validate(request, response, delimiter, request.url === "/api/review");
         return;
       }
       if (request.method === "GET" && request.url === "/api/catalog") {

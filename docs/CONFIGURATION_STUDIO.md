@@ -26,8 +26,7 @@ The original file is not overwritten. Use a separate deployment review before
 replacing the server's policy. Native access is not checked.
 
 See [configuration](CONFIGURATION.md), [Google Drive](GOOGLE_DRIVE.md) and
-[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include simulation, deployment
-automation or AI. No real tenant acceptance is implied.
+[the development plan](CONFIGURATION_STUDIO_PLAN.md). This preview does not yet include deployment automation or AI. No real tenant acceptance is implied.
 
 ## Maintenance
 
@@ -62,3 +61,24 @@ resource, role or identity entry is a conflict, not an update. Unknown
 references and invalid IDs fail canonical validation. No email or name lookup
 is performed. Review the exact additions and confirm before applying them to
 the draft; validate again before export. This does not verify native access.
+
+## Offline review
+
+Validate the draft, then open the review panel. Run without a scenario to see
+configured role rules, direct user and group assignments, restrictions, plugins
+and diagnostic warnings. Configured grants are not effective permissions.
+
+Prepare an example scenario from the first resource and direct user, or enter
+a request JSON like [the fictional example](../config/request.example.json).
+Review all hypothetical facts explicitly. Group IDs are simulated memberships;
+null means unresolved. Ancestor IDs and names, sharing, MIME type and size
+must be supplied when relevant. Microsoft sharing cannot be established by the
+live adapter. The simulation calls the same authorization core as the CLI;
+a positive decision does not imply native access, tool availability or write
+support. No provider requests occur.
+
+Optionally select a previous valid YAML/JSON policy. The structural comparison
+reports changed values with paths, before and after, ignoring mapping order
+but retaining list order. It is not a proof of permission equivalence or
+expansion. The combined review request is limited to 256 KiB, so very large
+policies must be compared separately outside the Studio.
