@@ -6,8 +6,8 @@ Provide an optional local-first browser-based administration tool for the existi
 
 ## Architecture and boundaries
 
-- Separate Node.js entry point, loopback only, ephemeral port, no MCP routes, no provider credentials, no provider calls, no database, no deployment writes.
-- Browser assets served locally; no CDN, telemetry, browser persistence or external network requests. Validate Host and Origin, reject cross-origin requests, bound request sizes and deadlines, disable caching, and apply a restrictive CSP. Treat the local OS/browser session as trusted; this is not a shared or remote administration service.
+- Separate Node.js entry point, loopback only, ephemeral port, no MCP routes, no document-provider credentials or calls, no database, no deployment writes.
+- Browser assets served locally; no CDN, telemetry, browser persistence or browser-to-external network requests. Optional inference uses a separately enabled, bounded server-side adapter. Validate Host and Origin, reject cross-origin requests, bound request sizes and deadlines, disable caching, and apply a restrictive CSP. Treat the local OS/browser session as trusted; this is not a shared or remote administration service.
 - Reuse `parseConfigText`, `parsePolicy` and later `authorize` and `assignedRoles`. The original file representation remains the editable draft; the normalized runtime policy is not a serialization format. No second authorization engine or independently maintained validation schema.
 - Preserve deny-by-default, provider-specific identities, additive complete rules, global restrictions, plugin constraints, and read-only provider behavior. Never infer identities or native permissions. Microsoft sharing restrictions fail closed; Google remains a single-account local pilot.
 - Export only validated policies; no automatic overwrite, reload, deployment or granting of native permissions. Never accept secrets into policy drafts. Keep exported files private.
@@ -30,4 +30,4 @@ Each increment must be usable independently, reviewed against its security bound
 
 ## Status
 
-Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increment 5 passed CI at `9a82fbb2`. Increment 6 adds opt-in loopback AI proposals. Increment 7 adds a separately enabled OpenAI adapter for synthetic review only, with bounded attempts and no automatic translation back to real policy. Current-head CI, browser acceptance and live model acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). Later increments are proposals, not implemented features.
+Increments 1 and 2 passed Linux, Windows and container CI at commit `6b717aec`. Increment 3 passed all CI jobs at `385cfb99`. Increment 4 passed all CI jobs at `2c216e76`. Increment 5 passed CI at `9a82fbb2`. Increment 6 passed CI at `9dbcb8fd`. Increment 7 passed CI at `431cc9ff` with a separately enabled OpenAI adapter for synthetic review only. Increment 8 is evaluated: retain the local server rather than introduce a second validator or browser distribution. Added a headless browser smoke test; current-head CI and live model acceptance remain pending. See [the preview guide](CONFIGURATION_STUDIO.md). No live provider deployment or model compatibility has been certified.

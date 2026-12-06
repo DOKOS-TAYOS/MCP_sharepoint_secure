@@ -161,3 +161,21 @@ and provider pricing. Restarting Studio resets the attempt count.
 Responses are validated and displayed with a structural diff. They are
 never applied to the real draft: translate intended changes manually and
 review locally. Live cloud compatibility has not been tested with a real key.
+
+## Browser verification and portable HTML decision
+
+Linux CI runs a headless Chrome smoke test using only Node's built-in
+WebSocket and the installed browser, without adding dependencies. It covers
+visual editing, validation invalidation, CSV review and confirmation,
+simulation, a mocked local-model proposal and template availability. Run
+`node --test scripts/studio-browser.mjs` after building; set `CHROME_BIN` if
+the browser executable is not named google-chrome. Use synthetic data only.
+
+The local Node server remains the supported distribution. A standalone HTML
+would require a browser bundle of the strict YAML parser and shared policy
+core, separation of Node filesystem and Buffer helpers, a browser CSV build,
+and a separate transport/security design for AI requests. Maintaining an
+independent schema or embedding credentials in HTML would undermine the
+project's security boundary. Do not introduce a second implementation.
+Revisit a portable offline-only bundle if a concrete distribution need
+justifies the added build and acceptance burden.

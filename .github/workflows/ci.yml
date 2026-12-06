@@ -32,6 +32,9 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      - name: Studio browser smoke test
+        if: runner.os == 'Linux'
+        run: node --test scripts/studio-browser.mjs
       - run: npm run guard -- validate config/policy.example.yaml
       - run: npm audit --audit-level=moderate
 

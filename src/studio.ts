@@ -44,27 +44,47 @@ function json(response: ServerResponse, status: number, value: unknown): void {
   );
 }
 
-async function validate(
+type Route = {
+  run: (text: string) => unknown | Promise<unknown>;
+  error: string;
+  redactErrors?: boolean;
+};
+
+function validateDocument(text: string) {
+  const draft = parseConfigText(text);
+  const policy = parsePolicy(draft);
+  const document = JSON.stringify(draft, null, 2);
+  // Validate the actual exported representation, including its byte limit.
+  parsePolicy(parseConfigText(document));
+  return {
+    document,
+    provider: policy.provider ?? "microsoft",
+    resources: Object.keys(policy.resources).length,
+    roles: Object.keys(policy.roles).length,
+    native_permissions_verified: false,
+  };
+}
+
+async function handleRoute(
   request: IncomingMessage,
   response: ServerResponse,
-  csvDelimiter?: "," | ";",
-  review = false,
-  assistant?: ReturnType<typeof createLocalAssistant>,
-  redact = false,
+  route: Route,
 ): Promise<void> {
   const declared = request.headers["content-length"];
   if (declared !== undefined && Number(declared) > MAX_BYTES) {
-    json(response, 413, { error: "Policy exceeds the size limit." });
+    response.setHeader("Connection", "close");
+    json(response, 413, { error: "Request exceeds the size limit." });
     return;
   }
   const chunks: Buffer[] = [];
   let size = 0;
   try {
-    for await (const chunk of request) {
+    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
       const bytes = Buffer.from(chunk);
       size += bytes.length;
       if (size > MAX_BYTES) {
-        json(response, 413, { error: "Policy exceeds the size limit." });
+        response.setHeader("Connection", "close");
+        json(response, 413, { error: "Request exceeds the size limit." });
         return;
       }
       chunks.push(bytes);
@@ -72,49 +92,13 @@ async function validate(
     const text = new TextDecoder("utf-8", { fatal: true }).decode(
       Buffer.concat(chunks, size),
     );
-    if (csvDelimiter) {
-      json(response, 200, parseStudioCsv(text, csvDelimiter));
-      return;
-    }
-    if (redact) {
-      json(response, 200, {
-        document: JSON.stringify(
-          syntheticPolicy(parseConfigText(text)),
-          null,
-          2,
-        ),
-      });
-      return;
-    }
-    if (assistant) {
-      json(response, 200, await assistant(text));
-      return;
-    }
-    if (review) {
-      json(response, 200, reviewStudioPolicy(text));
-      return;
-    }
-    const draft = parseConfigText(text);
-    const policy = parsePolicy(draft);
-    const document = JSON.stringify(draft, null, 2);
-    // Validate the actual exported representation, including its byte limit.
-    parsePolicy(parseConfigText(document));
-    json(response, 200, {
-      document,
-      provider: policy.provider ?? "microsoft",
-      resources: Object.keys(policy.resources).length,
-      roles: Object.keys(policy.roles).length,
-      native_permissions_verified: false,
-    });
+    json(response, 200, await route.run(text));
   } catch (error) {
     json(response, 400, {
-      error: assistant
-        ? "Assistant unavailable, request budget exhausted, or proposal rejected."
-        : error instanceof PolicyConfigError
+      error:
+        !route.redactErrors && error instanceof PolicyConfigError
           ? error.message
-          : csvDelimiter
-            ? "Malformed CSV or CSV limits exceeded."
-            : "Invalid policy document.",
+          : route.error,
     });
   }
 }
@@ -125,7 +109,34 @@ export function createStudioServer(
 ): Server {
   const cloud = cloudSettings ? createCloudAssistant(cloudSettings) : undefined;
   const assistant = settings ? createLocalAssistant(settings) : undefined;
-  const assets = new Map([
+  const invalid = "Invalid policy document.";
+  const csvError = "Malformed CSV or CSV limits exceeded.";
+  const assistantError = "Assistant unavailable, request budget exhausted, or proposal rejected.";
+  const routes = new Map<string, Route>([
+    ["/api/validate", { run: validateDocument, error: invalid }],
+    ["/api/csv", { run: (text) => parseStudioCsv(text, ","), error: csvError }],
+    ["/api/csv-semicolon", { run: (text) => parseStudioCsv(text, ";"), error: csvError }],
+    ["/api/review", { run: reviewStudioPolicy, error: "Invalid offline review request." }],
+    ["/api/synthetic", {
+      run: (text) => ({ document: JSON.stringify(syntheticPolicy(parseConfigText(text)), null, 2) }),
+      error: invalid,
+    }],
+  ]);
+  if (assistant) {
+    routes.set("/api/assistant", {
+      run: assistant,
+      error: assistantError,
+      redactErrors: true,
+    });
+  }
+  if (cloud) {
+    routes.set("/api/cloud", {
+      run: cloud.ask,
+      error: assistantError,
+      redactErrors: true,
+    });
+  }
+  const assets = new Map<string, readonly [string, string]>([
     ["/", ["text/html; charset=utf-8", "index.html"]],
     ["/app.mjs", ["text/javascript; charset=utf-8", "app.mjs"]],
     ["/editor.mjs", ["text/javascript; charset=utf-8", "editor.mjs"]],
@@ -155,18 +166,11 @@ export function createStudioServer(
         json(response, 403, { error: "Local origin required." });
         return;
       }
-      if (
-        request.method === "POST" &&
-        [
-          "/api/validate",
-          "/api/csv",
-          "/api/csv-semicolon",
-          "/api/review",
-          "/api/assistant",
-          "/api/cloud",
-          "/api/synthetic",
-        ].includes(request.url ?? "")
-      ) {
+      const path = request.url ?? "";
+      const route = routes.get(path);
+      if (request.method === "POST" && (
+        route || path === "/api/assistant" || path === "/api/cloud"
+      )) {
         if (
           request.headers.origin !== origin ||
           request.headers["content-type"] !== "text/plain;charset=UTF-8"
@@ -176,32 +180,11 @@ export function createStudioServer(
           });
           return;
         }
-        if (request.url === "/api/assistant" && !assistant) {
-          json(response, 403, { error: "Local assistant is disabled." });
+        if (!route) {
+          json(response, 403, { error: "Assistant is disabled." });
           return;
         }
-        if (request.url === "/api/cloud" && !cloud) {
-          json(response, 403, { error: "Cloud assistant is disabled." });
-          return;
-        }
-        const delimiter =
-          request.url === "/api/csv"
-            ? ","
-            : request.url === "/api/csv-semicolon"
-              ? ";"
-              : undefined;
-        void validate(
-          request,
-          response,
-          delimiter,
-          request.url === "/api/review",
-          request.url === "/api/assistant"
-            ? assistant
-            : request.url === "/api/cloud"
-              ? cloud?.ask
-              : undefined,
-          request.url === "/api/synthetic",
-        );
+        void handleRoute(request, response, route);
         return;
       }
       if (request.method === "GET" && request.url === "/api/catalog") {
@@ -218,7 +201,7 @@ export function createStudioServer(
         });
         return;
       }
-      const asset = [...assets].find(([path]) => path === request.url)?.[1];
+      const asset = assets.get(path);
       if (request.method === "GET" && asset) {
         respond(
           response,

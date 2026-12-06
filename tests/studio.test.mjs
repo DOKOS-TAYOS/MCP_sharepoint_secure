@@ -103,3 +103,25 @@ test("Studio CSV endpoints retain local request protections", async (t) => {
     403,
   );
 });
+
+test("optional AI routes are disabled by default", async (t) => {
+  const server = createStudioServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const catalog = await (await fetch(`${origin}/api/catalog`)).json();
+  assert.equal(catalog.local_assistant_enabled, false);
+  assert.equal(catalog.cloud_assistant_enabled, false);
+  for (const route of ["/api/assistant", "/api/cloud"]) {
+    const response = await fetch(origin + route, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "text/plain;charset=UTF-8",
+      },
+      body: "{}",
+    });
+    assert.equal(response.status, 403);
+  }
+});
