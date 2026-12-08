@@ -147,8 +147,8 @@ Run the following single-line commands in PowerShell or a POSIX shell from the r
 npm ci
 npm run build
 npm run guard -- validate config/policy.local.yaml
-docker build --tag sharepoint-mcp:pilot .
-docker run --detach --name sharepoint-mcp --read-only --cap-drop ALL --security-opt no-new-privileges --publish 127.0.0.1:3000:3000 --env-file config/server.local.env --mount "type=bind,source=$PWD/config/policy.local.yaml,target=/run/sharepoint-policy.yaml,readonly" --mount "type=bind,source=/absolute/private/entra-secret,target=/run/sharepoint-client-secret,readonly" sharepoint-mcp:pilot
+docker build --tag mcp-document-guard:pilot .
+docker run --detach --name sharepoint-mcp --read-only --cap-drop ALL --security-opt no-new-privileges --publish 127.0.0.1:3000:3000 --env-file config/server.local.env --mount "type=bind,source=$PWD/config/policy.local.yaml,target=/run/sharepoint-policy.yaml,readonly" --mount "type=bind,source=/absolute/private/entra-secret,target=/run/sharepoint-client-secret,readonly" mcp-document-guard:pilot
 ```
 
 For a direct Node launch, export the same settings using local filesystem paths and run `npm start`. Place an HTTPS reverse proxy in front of the listener. Route `/mcp` and `/.well-known/oauth-protected-resource/mcp` to port 3000 and preserve the public Host header. Restrict ingress to the proxy, set rate and body limits, and redact authorization headers, request bodies and query strings from proxy logs. Limit service egress to Entra, Graph and the approved SharePoint download hosts. Browser requests must have the service's own Origin. Remote MCP clients using native HTTP can omit Origin.

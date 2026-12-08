@@ -1,8 +1,8 @@
 {
-  "name": "mcp-sharepoint-secure",
+  "name": "mcp-document-guard",
   "version": "0.0.0",
   "private": true,
-  "description": "Policy-driven read-only SharePoint MCP server",
+  "description": "Policy-driven read-only MCP server for document stores",
   "type": "module",
   "engines": {
     "node": ">=22.16.0"
@@ -25,7 +25,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure.git"
+    "url": "git+https://github.com/DOKOS-TAYOS/mcp-document-guard.git"
   },
   "dependencies": {
     "@azure/msal-node": "7.2.3",
