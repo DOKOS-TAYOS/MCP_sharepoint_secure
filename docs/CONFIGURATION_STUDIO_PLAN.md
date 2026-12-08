@@ -34,13 +34,13 @@ The eight planned increments are complete or evaluated. The local server remains
 the supported distribution; standalone HTML is deferred to avoid duplicating
 validation and security boundaries.
 
-- [PR #2](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/pull/2):
+- [PR #2](https://github.com/DOKOS-TAYOS/mcp-document-guard/pull/2):
   implementation and automated offline acceptance integrated at `cceaffc4`.
-- [PR #3](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/pull/3):
+- [PR #3](https://github.com/DOKOS-TAYOS/mcp-document-guard/pull/3):
   final interface polish integrated at `eae359fc`, including system/light/dark
   appearance, contextual guidance and responsive layout. The administrator
   accepted the visual result.
-- [Main CI](https://github.com/DOKOS-TAYOS/MCP_sharepoint_secure/actions/runs/47712122280)
+- [Main CI](https://github.com/DOKOS-TAYOS/mcp-document-guard/actions/runs/47712122280)
   passed on `eae359fc`: Linux, Windows, Docker, dependency audit and headless
   Chrome, including mocked local/cloud workflows and theme switching.
 

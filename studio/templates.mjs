@@ -34,7 +34,7 @@ Use synthetic or explicitly anonymized data only. Do not attach real policies,
 document bodies, client secrets, OAuth tokens, signed URLs or credential files.
 Never ask the assistant to resolve actual identity or resource IDs.
 
-Context: MCP SharePoint Secure, DOKOS-TAYOS/MCP_sharepoint_secure.
+Context: MCP Document Guard, DOKOS-TAYOS/mcp-document-guard.
 Read docs/CONFIGURATION.md, docs/GOOGLE_DRIVE.md for Google policies, and
 docs/PLUGINS.md for plugin operations. The canonical schema is src/config.ts;
 src/policy.ts and src/restrictions.ts define authorization behavior.

@@ -1,4 +1,4 @@
-# MCP SharePoint Secure
+# MCP Document Guard
 
 A policy-driven, self-hosted MCP server for read-only access to document stores, starting with Microsoft SharePoint and a local Google Drive pilot. An administrator chooses which resources each user can list, search, inspect or read.
 

@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: docker build --tag sharepoint-mcp:ci .
+      - run: docker build --tag mcp-document-guard:ci .
       - name: Inventory vulnerabilities in the final runtime image
         shell: bash
         run: |
@@ -59,7 +59,7 @@ jobs:
             -o "$RUNNER_TEMP/trivy.tar.gz"
           echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  $RUNNER_TEMP/trivy.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
-          "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --no-progress --severity HIGH,CRITICAL sharepoint-mcp:ci
+          "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --no-progress --severity HIGH,CRITICAL mcp-document-guard:ci
       - name: Smoke-test the non-root, read-only container
         shell: bash
         run: |
@@ -70,7 +70,7 @@ jobs:
             -e ENTRA_CLIENT_ID=22222222-2222-2222-2222-222222222222 \
             -e ENTRA_ALLOWED_CLIENT_IDS=33333333-3333-3333-3333-333333333333 \
             -e ENTRA_CLIENT_SECRET=fictional-ci-secret -e SHAREPOINT_DOWNLOAD_HOSTS=fixture.sharepoint.com \
-            sharepoint-mcp:ci
+            mcp-document-guard:ci
           trap 'docker logs sharepoint-mcp-ci; docker rm -f sharepoint-mcp-ci' EXIT
           test "$(docker exec sharepoint-mcp-ci id -u)" -ne 0
           curl --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 --fail --silent --show-error \
