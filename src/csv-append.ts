@@ -154,4 +154,3 @@ export function appendCsv(
   }
   return Buffer.concat([existing, ...suffix], length);
 }
-
