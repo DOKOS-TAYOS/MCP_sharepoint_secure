@@ -162,3 +162,21 @@ test("CSV inspection uses the same strict validation and counts data records", (
     CsvAppendError,
   );
 });
+
+test("append quotes all fields and preserves Unicode and embedded delimiters", () => {
+  const row = ['a""b, c', "emoji 🧪\tinside\r\nline"];
+  for (const newline of ["\r\n", "\n", "\r"]) {
+    const source = bytes(`name,note${newline}`);
+    const result = appendCsv(source, [row], limits);
+    assert.deepEqual(
+      result,
+      bytes(
+        `name,note${newline}"a""""b, c","emoji 🧪\tinside\r\nline"${newline}`,
+      ),
+    );
+    assert.deepEqual(
+      parse(result, { record_delimiter: ["\r\n", "\n", "\r"] }),
+      [["name", "note"], row],
+    );
+  }
+});

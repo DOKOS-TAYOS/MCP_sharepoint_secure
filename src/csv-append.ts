@@ -1,5 +1,4 @@
 import { parse } from "csv-parse/sync";
-import { stringify } from "csv-stringify/sync";
 import { MAX_FILE_BYTES, MAX_ROWS_PER_CALL } from "./policy.js";
 
 interface AppendLimits {
@@ -143,12 +142,11 @@ export function appendCsv(
         reject("CSV append byte limit exceeded.");
       validateCell(cell);
     }
+    // Every cell has already passed strict text and formula validation.
+    // Always quote fields, including empty ones, and double embedded quotes.
     const encoded = Buffer.from(
-      stringify([row], {
-        record_delimiter: newline,
-        quoted: true,
-        quoted_empty: true,
-      }),
+      row.map((cell: string) => `"${cell.replaceAll('"', '""')}"`).join(",") +
+        newline,
     );
     length += encoded.byteLength;
     if (length > maxBytes) reject("CSV append byte limit exceeded.");
